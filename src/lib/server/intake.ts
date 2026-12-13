@@ -44,12 +44,16 @@ import type {
   ProjectStage,
   SequenceStep,
   Submission,
+  SubmissionStatus,
   SubmissionType,
   Task,
   Utm,
 } from "@/lib/domain/types";
 import { DEAL_STAGE_PROBABILITY } from "@/lib/domain/constants";
 import type { CrmAdminClient } from "./supabase-admin";
+
+/** Statuts d'une demande qui attend encore une action dans la boîte « Demandes ». */
+const OPEN_SUBMISSION_STATUSES: readonly SubmissionStatus[] = ["nouvelle", "en_cours", "qualifiee"];
 
 /* ═════════════════════════════ Formulaires ═════════════════════════════ */
 
@@ -1793,7 +1797,7 @@ export async function persistIntake(db: CrmAdminClient, n: NormalizedIntake, opt
   if (n.submission.idempotencyKey) {
     const { data, error } = await db
       .from("submissions")
-      .select("id, contact_id, org_id, deal_id, application_id, complaint_id, fields")
+      .select("id, status, contact_id, org_id, deal_id, application_id, complaint_id, fields")
       .eq("type", n.submission.type)
       .eq("idempotency_key", n.submission.idempotencyKey)
       .maybeSingle();
@@ -1910,6 +1914,8 @@ export async function persistIntake(db: CrmAdminClient, n: NormalizedIntake, opt
       result.applicationId = app.id;
       result.applicationNumber = app.number;
       if (!existingSub?.application_id) subPatch.application_id = app.id;
+      // Le suivi (et la tâche « Répondre sous 48 h ») se fait sur la candidature, pas sur la demande.
+      taskRelated = { entity: "applications", id: app.id };
       if (n.action.application.eventCode && !session) {
         subPatch.fields = { ...fields, sessionInconnue: n.action.application.eventCode };
       }
@@ -1930,6 +1936,7 @@ export async function persistIntake(db: CrmAdminClient, n: NormalizedIntake, opt
       const dealId = (existingSub?.deal_id as ID | undefined) ?? (await createDeal(db, n.action.deal, { contactId: contact.id, orgId, submissionId }));
       result.dealId = dealId;
       subPatch.deal_id = dealId;
+      taskRelated = { entity: "deals", id: dealId };
       break;
     }
     case "starter_kit": {
@@ -1943,6 +1950,13 @@ export async function persistIntake(db: CrmAdminClient, n: NormalizedIntake, opt
     case "none":
       break;
   }
+  // Demande convertie dès qu'elle a créé (ou retrouvé) son objet métier : candidature, affaire ou réclamation.
+  // Le suivi commercial se fait là-bas ; la boîte « Demandes » ne garde que ce qui attend une action.
+  // Une demande archivée, convertie ou marquée spam à la main garde son statut.
+  const linkedToBusiness = Boolean(result.applicationId || result.dealId || result.complaintId);
+  const currentStatus = ((existingSub?.status as SubmissionStatus | undefined) ?? n.submission.status ?? "nouvelle") as SubmissionStatus;
+  if (linkedToBusiness && OPEN_SUBMISSION_STATUSES.includes(currentStatus)) subPatch.status = "convertie";
+
   if (Object.keys(subPatch).length) {
     const { error } = await db.from("submissions").update(subPatch).eq("id", submissionId);
     fail("submission.link", error);

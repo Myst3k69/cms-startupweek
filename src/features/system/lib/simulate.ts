@@ -4,7 +4,7 @@
  */
 import { crm } from "@/lib/store";
 import { acknowledgeComplaint, createTask, ensureContactFromSubmission, findTemplate, nextComplaintNumber, sendEmail } from "@/lib/domain/actions";
-import type { ComplaintType, DealType, ID, Persona, Submission } from "@/lib/domain/types";
+import type { ComplaintType, DealType, EntityRef, ID, Persona, Submission } from "@/lib/domain/types";
 import { DEAL_STAGE_PROBABILITY } from "@/lib/domain/constants";
 import { FORM_META, normalizeLocal, type IntakeForm } from "./intake";
 import { matchesWorkflow } from "./n8n";
@@ -141,6 +141,18 @@ export function simulateIntake(form: IntakeForm, payload: unknown): SimResult {
     steps.push({ label: `Réclamation ${complaint.number} créée et accusé de réception envoyé`, detail: "Engagement Qualiopi ind. 31 tenu à la seconde près", href: "/qualiopi/reclamations" });
   }
 
+  // Demande convertie dès qu'elle a créé son objet métier : le suivi se fait sur la candidature, l'affaire ou la réclamation.
+  const businessRef: EntityRef | undefined = patch.applicationId
+    ? { entity: "applications", id: patch.applicationId }
+    : patch.dealId
+      ? { entity: "deals", id: patch.dealId }
+      : patch.complaintId
+        ? { entity: "complaints", id: patch.complaintId }
+        : undefined;
+  if (businessRef) {
+    patch.status = "convertie";
+    steps.push({ label: "Demande passée en « Convertie »", detail: "Le suivi continue dans la candidature, l'affaire ou la réclamation créée" });
+  }
   crm().update("submissions", sub.id, patch);
 
   // Accusé de réception / email de bienvenue (le template qui remplace le workflow n8n ; les réclamations ont le leur).
@@ -177,7 +189,7 @@ export function simulateIntake(form: IntakeForm, payload: unknown): SimResult {
       kind: form === "reclamation" ? "qualiopi" : form === "contact" ? "email" : "appel",
       priority: form === "entreprise" || form === "reclamation" ? "haute" : "normale",
       dueAt: draft.slaDueAt,
-      related: { entity: "submissions", id: sub.id },
+      related: businessRef ?? { entity: "submissions", id: sub.id },
       automated: true,
     });
     steps.push({ label: "Tâche de suivi créée (échéance = engagement de réponse)", href: "/relances" });
