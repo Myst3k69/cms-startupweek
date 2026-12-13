@@ -128,6 +128,60 @@ export function completeTask(id: ID) {
   crm().update("tasks", id, { doneAt: iso(nowMs()) });
 }
 
+/* ───────────────────────────── Suppression d'un contact ───────────────────────────── */
+
+export interface ContactDeletionBlockers {
+  invoices: number;
+  quotes: number;
+  deals: number;
+  enrollments: number;
+  attendances: number;
+}
+
+/**
+ * Éléments qui interdisent la suppression d'un contact : pièces comptables (une facture émise se conserve,
+ * la base la protège : on émet un avoir), devis, affaires, accès Academy et émargements (preuves Qualiopi).
+ * Ce n'est pas une règle de confort : sans ce garde-fou la base refuserait ou emporterait ces lignes en cascade.
+ */
+export function contactDeletionBlockers(contactId: ID): ContactDeletionBlockers {
+  const s = crm();
+  return {
+    invoices: s.invoices.filter((r) => r.contactId === contactId).length,
+    quotes: s.quotes.filter((r) => r.contactId === contactId).length,
+    deals: s.deals.filter((r) => r.contactId === contactId).length,
+    enrollments: s.enrollments.filter((r) => r.contactId === contactId).length,
+    attendances: s.attendances.filter((r) => r.contactId === contactId).length,
+  };
+}
+
+export type DeleteContactResult = { ok: true; applications: number; submissions: number; tasks: number } | { ok: false; blockers: ContactDeletionBlockers };
+
+/**
+ * Supprime définitivement un contact et ce qui n'a aucun sens sans lui : ses candidatures, ses demandes
+ * entrantes et les tâches rattachées à l'un de ces éléments. En base, les demandes seraient seulement
+ * détachées (contact_id → null) et les tâches resteraient orphelines : on les retire donc explicitement.
+ * Refuse (sans rien supprimer) si le contact a des pièces comptables, devis, affaires, accès Academy ou émargements.
+ */
+export function deleteContact(contactId: ID): DeleteContactResult {
+  const s = crm();
+  const contact = findById("contacts", contactId);
+  if (!contact) return { ok: true, applications: 0, submissions: 0, tasks: 0 };
+  const blockers = contactDeletionBlockers(contactId);
+  if (Object.values(blockers).some((n) => n > 0)) return { ok: false, blockers };
+
+  const applications = s.applications.filter((a) => a.contactId === contactId);
+  const submissions = s.submissions.filter((x) => x.contactId === contactId);
+  const relatedIds = new Set<ID>([contactId, ...applications.map((a) => a.id), ...submissions.map((x) => x.id)]);
+  const tasks = s.tasks.filter((t) => t.related && relatedIds.has(t.related.id));
+
+  // Ordre : ce qui dépend du contact d'abord, le contact en dernier.
+  for (const t of tasks) s.remove("tasks", t.id);
+  for (const x of submissions) s.remove("submissions", x.id);
+  for (const a of applications) s.remove("applications", a.id);
+  s.remove("contacts", contactId, { log: `Contact supprimé : ${contactName(contact)} (${contact.email})` });
+  return { ok: true, applications: applications.length, submissions: submissions.length, tasks: tasks.length };
+}
+
 /* ───────────────────────────── Facturation ───────────────────────────── */
 
 /** Numérotation légale séquentielle, sans trou, par année (F-2026-0042). En base : crm.next_document_number(). */
