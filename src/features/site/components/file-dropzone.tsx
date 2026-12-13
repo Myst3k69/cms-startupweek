@@ -17,7 +17,26 @@ export interface DroppedFile {
  * Zone de dépôt d'un fichier de ressource. L'envoi (bucket Supabase Storage
  * « ressources », simulé en démo) est fait par l'appelant ; `busy` pendant l'envoi.
  */
-export function FileDropzone({ onFile, compact, disabled, busy }: { onFile: (f: DroppedFile) => void; compact?: boolean; disabled?: boolean; busy?: boolean }) {
+export function FileDropzone({
+  onFile,
+  compact,
+  disabled,
+  busy,
+  accept = UPLOAD_ACCEPT,
+  hint = "PDF, Markdown, texte ou ZIP — 20 Mo maximum.",
+  demoHint = " Démo : le fichier n'est pas envoyé, son URL est simulée.",
+}: {
+  onFile: (f: DroppedFile) => void;
+  compact?: boolean;
+  disabled?: boolean;
+  busy?: boolean;
+  /** Extensions acceptées par le sélecteur (défaut : celles des ressources). */
+  accept?: string;
+  /** Rappel des types et de la taille acceptés. */
+  hint?: string;
+  /** Mention ajoutée en mode démo. */
+  demoHint?: string;
+}) {
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [over, setOver] = React.useState(false);
   const id = React.useId();
@@ -65,14 +84,15 @@ export function FileDropzone({ onFile, compact, disabled, busy }: { onFile: (f: 
       )}
       {!compact ? (
         <p className="text-xs text-muted-foreground">
-          PDF, Markdown, texte ou ZIP — 20 Mo maximum.{supabaseConfigured ? "" : " Démo : le fichier n'est pas envoyé, son URL est simulée."}
+          {hint}
+          {supabaseConfigured ? "" : demoHint}
         </p>
       ) : null}
       <input
         id={id}
         ref={inputRef}
         type="file"
-        accept={UPLOAD_ACCEPT}
+        accept={accept}
         className="sr-only"
         tabIndex={-1}
         aria-label="Choisir un fichier"
