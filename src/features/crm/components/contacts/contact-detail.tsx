@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Activity as ActivityIcon,
   CheckSquare,
@@ -17,6 +18,7 @@ import {
   Rocket,
   ShieldCheck,
   ShieldX,
+  Trash2,
   UserRoundX,
 } from "lucide-react";
 import { useCrm } from "@/lib/store";
@@ -39,6 +41,7 @@ import { contactName, effectiveInvoiceStatus, invoiceBalance, invoiceTotal, isTa
 import type { Contact, ContactLifecycle, EntityRef, LeadSource } from "@/lib/domain/types";
 import { date, dateTime, money, relative } from "@/lib/format";
 import { normalizeEmail } from "@/lib/utils";
+import { contactDeletionBlockers, deleteContact } from "@/lib/domain/actions";
 import {
   Avatar,
   Badge,
@@ -87,6 +90,7 @@ export function ContactDetail({ id, initialTab }: { id: string; initialTab?: str
 function ContactView({ contact, initialTab }: { contact: Contact; initialTab?: string }) {
   const now = useNow();
   const toast = useToast();
+  const router = useRouter();
   const { canEdit } = useSession();
   const editable = canEdit("contacts");
   const update = useCrm((s) => s.update);
@@ -175,6 +179,36 @@ function ContactView({ contact, initialTab }: { contact: Contact; initialTab?: s
   const changeLifecycle = (lc: ContactLifecycle) => {
     update("contacts", contact.id, { lifecycle: lc }, { log: `Cycle de vie : ${labelOf(LIFECYCLES, contact.lifecycle)} → ${labelOf(LIFECYCLES, lc)}`, kind: "statut" });
     toast({ title: "Cycle de vie mis à jour", description: labelOf(LIFECYCLES, lc) });
+  };
+
+  const removeContact = () => {
+    const name = contactName(contact);
+    const b = contactDeletionBlockers(contact.id);
+    const blocked = [
+      b.invoices ? `${b.invoices} facture${b.invoices > 1 ? "s" : ""}` : "",
+      b.quotes ? `${b.quotes} devis` : "",
+      b.deals ? `${b.deals} affaire${b.deals > 1 ? "s" : ""}` : "",
+      b.enrollments ? `${b.enrollments} accès Academy` : "",
+      b.attendances ? `${b.attendances} émargement${b.attendances > 1 ? "s" : ""}` : "",
+    ].filter(Boolean);
+    if (blocked.length) {
+      toast({
+        title: "Suppression impossible",
+        description: `${name} a des éléments à conserver : ${blocked.join(", ")}. Une facture émise ne se supprime pas (émettez un avoir) ; archivez le contact plutôt que de le supprimer.`,
+        tone: "danger",
+      });
+      return;
+    }
+    const linked = [
+      applications.filter((a) => a.contactId === contact.id).length ? "ses candidatures" : "",
+      submissions.filter((x) => x.contactId === contact.id).length ? "ses demandes" : "",
+      "les tâches associées",
+    ].filter(Boolean);
+    if (!window.confirm(`Supprimer définitivement ${name} (${contact.email}) ?\n\nSeront aussi supprimés : ${linked.join(", ")}.\nCette action est irréversible.`)) return;
+    const r = deleteContact(contact.id);
+    if (!r.ok) return;
+    toast({ title: "Contact supprimé", description: name });
+    router.push("/contacts");
   };
 
   const tabs = [
@@ -277,6 +311,11 @@ function ContactView({ contact, initialTab }: { contact: Contact; initialTab?: s
               {editable ? (
                 <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
                   <Pencil /> Modifier
+                </Button>
+              ) : null}
+              {editable ? (
+                <Button size="sm" variant="ghost" onClick={removeContact} aria-label="Supprimer ce contact">
+                  <Trash2 /> Supprimer
                 </Button>
               ) : null}
               {editable ? <StatusSelect options={LIFECYCLES} value={contact.lifecycle} onChange={changeLifecycle} label="Changer le cycle de vie" className="h-8" /> : null}
