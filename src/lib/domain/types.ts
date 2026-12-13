@@ -155,6 +155,17 @@ export interface Submission extends BaseEntity {
 export type DealType = "entreprise" | "ecole" | "partenariat" | "accompagnement" | "sponsoring" | "session";
 export type DealStage = "nouveau" | "qualification" | "rdv" | "proposition" | "negociation" | "gagne" | "perdu";
 
+/** Document joint à une opportunité (proposition commerciale, cahier des charges…), bucket privé « affaires ». */
+export interface DealDocument {
+  id: ID;
+  name: string; // nom d'origine du fichier
+  path: string; // chemin dans le bucket « affaires » (<dealId>/<aléa>-<nom>.<ext>)
+  sizeKb: number;
+  contentType: string;
+  uploadedAt: ISODate;
+  uploadedBy?: ID;
+}
+
 export interface Deal extends BaseEntity {
   title: string;
   type: DealType;
@@ -172,6 +183,7 @@ export interface Deal extends BaseEntity {
   nextStep?: string;
   source?: LeadSource;
   submissionId?: ID;
+  documents?: DealDocument[];
 }
 
 /* ───────────────────────────── Relances ───────────────────────────── */

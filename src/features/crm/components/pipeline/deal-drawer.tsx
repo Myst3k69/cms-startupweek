@@ -14,6 +14,7 @@ import { ActivityTimeline } from "@/components/shared/timeline";
 import { ContactLink, OrgLink } from "@/components/shared/entity-links";
 import { TaskFormModal } from "../shared/task-form-modal";
 import { TaskItem } from "../shared/task-item";
+import { DealDocuments } from "./deal-documents";
 import { DealFields, draftFromDeal, draftToPatch, validateDraft, type DealDraft } from "./deal-fields";
 
 export function DealDrawer({ id, onClose }: { id: ID | undefined; onClose: () => void }) {
@@ -152,6 +153,10 @@ function DealDrawerBody({ deal, onClose }: { deal: Deal; onClose: () => void }) 
                 ) : null}
               </div>
             )}
+          </Section>
+
+          <Section title={`Documents${deal.documents?.length ? ` (${deal.documents.length})` : ""}`}>
+            <DealDocuments deal={deal} editable={editable} locked={dirty} />
           </Section>
 
           <Section title={editable ? "Modifier" : "Détails"}>
