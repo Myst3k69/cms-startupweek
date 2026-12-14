@@ -9,6 +9,8 @@
  *      l'horaire est gardé dans `interview_at` ;
  *   3. l'email de préparation (lien visio + Digital Starter Kit) est mis en file : la base déclenche
  *      l'envoi (pg_net → /api/emails/dispatch), tracé dans la timeline du contact.
+ *   4. un rappel court est mis en file pour partir 2 h avant la visio (jamais si la réservation est faite
+ *      moins de 2 h avant) ; un déplacement le reprogramme, une annulation l'annule.
  * `crm.calendar_bookings` garantit l'idempotence : un événement n'est traité qu'une fois ; un
  * déplacement ou une annulation met à jour la ligne et la candidature, sans nouvel email.
  */
@@ -25,6 +27,16 @@ type Row = Record<string, unknown>;
 /** Modèle modifiable dans Emails → Modèles (créé par la migration `calendar_bookings`). */
 export const DIGITAL_STARTER_KIT_URL = "https://www.startupweek.tech/digital-starter-kit";
 const BOOKING_TIMEZONE = "Europe/Paris";
+
+/** Rappel de visio : modèle modifiable dans Emails → Modèles (créé par la migration `booking_reminder`). */
+export const REMINDER_TEMPLATE_ID = "tpl_booking_reminder";
+/** Le rappel part 2 h avant le début du rendez-vous. */
+export const REMINDER_LEAD_MS = 2 * 60 * 60 * 1000;
+
+const FALLBACK_REMINDER = {
+  subject: "Rappel : votre échange StartupWeek à {{heure_rdv}}",
+  body: "Bonjour {{prenom}},\n\nPetit rappel : votre échange de 30 minutes avec Aurélien a lieu aujourd'hui à {{heure_rdv}} (heure de Paris).\n\nRejoindre la visio : {{lien_visio}}\n\nSi vous ne pouvez plus venir, répondez simplement à cet email.\n\nÀ tout à l'heure,\nL'équipe StartupWeek",
+};
 
 /** Texte de secours si le modèle a été supprimé de la base. */
 const FALLBACK_TEMPLATE = {
@@ -130,13 +142,24 @@ async function advanceApplication(db: CrmAdminClient, app: Application, startIso
   return advance ? "entretien" : app.status;
 }
 
-/** Construit l'email de préparation et le met en file d'envoi. */
-async function queuePreparationEmail(db: CrmAdminClient, contact: Contact, booking: CalendarBooking & { start: string }): Promise<string> {
-  const { data: tplRow } = await db.from("email_templates").select("subject, body").eq("id", BOOKING_TEMPLATE_ID).maybeSingle();
-  const tpl = tplRow ? { subject: String((tplRow as Row).subject ?? ""), body: String((tplRow as Row).body ?? "") } : FALLBACK_TEMPLATE;
+interface QueuedEmail {
+  templateId: string;
+  fallback: { subject: string; body: string };
+  scheduledAt: string;
+}
+
+/** Remplit un modèle (ou son texte de secours) et met l'email en file d'envoi. */
+async function queueBookingEmail(
+  db: CrmAdminClient,
+  target: { id: string; email: string; firstName: string },
+  booking: { start: string; attendeeName?: string; meetUrl?: string },
+  email: QueuedEmail,
+): Promise<string> {
+  const { data: tplRow } = await db.from("email_templates").select("subject, body").eq("id", email.templateId).maybeSingle();
+  const tpl = tplRow ? { subject: String((tplRow as Row).subject ?? ""), body: String((tplRow as Row).body ?? "") } : email.fallback;
   const { date, time } = formatBookingDate(booking.start);
   const vars = {
-    prenom: contact.firstName || splitName(booking.attendeeName).firstName,
+    prenom: target.firstName || splitName(booking.attendeeName).firstName,
     date_rdv: date,
     heure_rdv: time,
     lien_visio: booking.meetUrl ?? "", // ligne « Lien de la visio : » retirée si vide
@@ -150,16 +173,58 @@ async function queuePreparationEmail(db: CrmAdminClient, contact: Contact, booki
   const id = newId("mail");
   const { error } = await db.from("email_messages").insert({
     id,
-    to: contact.email,
+    to: target.email,
     subject,
     body,
-    template_id: tplRow ? BOOKING_TEMPLATE_ID : null,
+    template_id: tplRow ? email.templateId : null,
     status: "programme",
-    scheduled_at: new Date().toISOString(),
-    related: { entity: "contacts", id: contact.id } satisfies EntityRef,
+    scheduled_at: email.scheduledAt,
+    related: { entity: "contacts", id: target.id } satisfies EntityRef,
   });
   fail("email.insert", error);
   return id;
+}
+
+/** Construit l'email de préparation et le met en file d'envoi. */
+function queuePreparationEmail(db: CrmAdminClient, contact: Contact, booking: CalendarBooking & { start: string }): Promise<string> {
+  return queueBookingEmail(db, { id: contact.id, email: contact.email, firstName: contact.firstName }, booking, {
+    templateId: BOOKING_TEMPLATE_ID,
+    fallback: FALLBACK_TEMPLATE,
+    scheduledAt: new Date().toISOString(),
+  });
+}
+
+/** Heure d'envoi du rappel (début − 2 h), ou undefined si elle est déjà passée. */
+export function reminderSendAt(startIso: string, nowMs = Date.now()): string | undefined {
+  const at = new Date(startIso).getTime() - REMINDER_LEAD_MS;
+  return Number.isFinite(at) && at > nowMs ? new Date(at).toISOString() : undefined;
+}
+
+/** Met le rappel en file. Un échec ne doit jamais bloquer la réservation : on journalise et on continue. */
+async function queueReminder(
+  db: CrmAdminClient,
+  target: { id: string; email: string; firstName: string },
+  booking: { start: string; attendeeName?: string; meetUrl?: string },
+): Promise<string | undefined> {
+  const scheduledAt = reminderSendAt(booking.start);
+  if (!scheduledAt) return undefined;
+  try {
+    return await queueBookingEmail(db, target, booking, { templateId: REMINDER_TEMPLATE_ID, fallback: FALLBACK_REMINDER, scheduledAt });
+  } catch (e) {
+    console.error(`[booking] rappel non mis en file : ${(e as Error).message}`);
+    return undefined;
+  }
+}
+
+/** Annule un rappel encore en attente (jamais un rappel déjà parti). */
+async function cancelReminder(db: CrmAdminClient, reminderId: string | undefined) {
+  if (!reminderId) return;
+  const { error } = await db
+    .from("email_messages")
+    .update({ status: "brouillon", error: "Rappel annulé (événement déplacé ou supprimé dans l'agenda)" })
+    .eq("id", reminderId)
+    .eq("status", "programme");
+  if (error) console.error(`[booking] rappel non annulé (${reminderId}) : ${error.message}`);
 }
 
 /** Traite un événement de l'agenda (création, déplacement, annulation). */
@@ -185,6 +250,7 @@ export async function handleCalendarBooking(db: CrmAdminClient, input: CalendarB
       if (wasCancelled) return { outcome: "duplicate", ...base };
       const { error } = await db.from("calendar_bookings").update({ status: "annule", updated_at: new Date().toISOString() }).eq("event_id", input.eventId);
       fail("booking.cancel", error);
+      await cancelReminder(db, (existing.reminder_email_id as string | null) ?? undefined);
       if (contactId) await logActivity(db, "systeme", { entity: "contacts", id: contactId }, "Entretien annulé (agenda)", { eventId: input.eventId, startedAt: existing.starts_at });
       return { outcome: "cancelled", ...base };
     }
@@ -195,6 +261,20 @@ export async function handleCalendarBooking(db: CrmAdminClient, input: CalendarB
       .update({ status: "confirme", starts_at: start, ends_at: input.end ?? null, meet_url: input.meetUrl ?? null, updated_at: new Date().toISOString() })
       .eq("event_id", input.eventId);
     fail("booking.reschedule", error);
+    // Le rappel est reprogrammé : l'ancien est annulé, un nouveau est mis en file s'il reste plus de 2 h.
+    await cancelReminder(db, (existing.reminder_email_id as string | null) ?? undefined);
+    let reminderId: string | undefined;
+    if (contactId) {
+      const { data: contactRow } = await db.from("contacts").select("email, first_name").eq("id", contactId).maybeSingle();
+      const c = contactRow as Row | null;
+      reminderId = await queueReminder(
+        db,
+        { id: contactId, email: String(c?.email ?? existing.email ?? ""), firstName: String(c?.first_name ?? "") },
+        { start, meetUrl: input.meetUrl ?? ((existing.meet_url as string | null) ?? undefined) },
+      );
+    }
+    const { error: remErr } = await db.from("calendar_bookings").update({ reminder_email_id: reminderId ?? null }).eq("event_id", input.eventId);
+    if (remErr) console.error(`[booking] lien du rappel non enregistré (${input.eventId}) : ${remErr.message}`);
     if (applicationId) {
       const { error: appErr } = await db.from("applications").update({ interview_at: start, updated_at: new Date().toISOString() }).eq("id", applicationId);
       fail("application.reschedule", appErr);
@@ -245,6 +325,7 @@ export async function handleCalendarBooking(db: CrmAdminClient, input: CalendarB
     const applicationStatus = app ? await advanceApplication(db, app, start, input.eventId) : undefined;
 
     const emailId = await queuePreparationEmail(db, contact, { ...input, start });
+    const reminderId = await queueReminder(db, { id: contact.id, email: contact.email, firstName: contact.firstName }, { ...input, start });
 
     const { date, time } = formatBookingDate(start);
     await logActivity(
@@ -259,7 +340,7 @@ export async function handleCalendarBooking(db: CrmAdminClient, input: CalendarB
     // réessai) ni faire échouer l'appel — on journalise seulement.
     const { error: linkErr } = await db
       .from("calendar_bookings")
-      .update({ contact_id: contact.id, application_id: app?.id ?? null, email_id: emailId, matched: Boolean(app), updated_at: new Date().toISOString() })
+      .update({ contact_id: contact.id, application_id: app?.id ?? null, email_id: emailId, reminder_email_id: reminderId ?? null, matched: Boolean(app), updated_at: new Date().toISOString() })
       .eq("event_id", input.eventId);
     if (linkErr) console.error(`[booking] liens de la réservation non enregistrés (${input.eventId}) : ${linkErr.message}`);
 
