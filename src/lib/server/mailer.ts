@@ -153,7 +153,7 @@ const C = { navy: "#0d1a25", mint: "#86e8d4", teal: "#3f9f93", tealText: "#2f827
 /** Liens http(s) et adresses email cliquables (sur du texte déjà échappé). */
 function linkify(escaped: string): string {
   return escaped
-    .replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)»]/g, (url) => `<a href="${url}" style="color:${C.tealText};text-decoration:underline;">${url}</a>`)
+    .replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)»]/g, (url) => `<a href="${url}" style="color:${C.tealText};text-decoration:underline;overflow-wrap:anywhere;">${url}</a>`)
     .replace(/(^|[\s(])([\w.+-]+@[\w-]+(?:\.[\w-]+)+)(?=[\s).,;:!?]|$)/g, (_, pre: string, mail: string) => `${pre}<a href="mailto:${mail}" style="color:${C.tealText};text-decoration:underline;">${mail}</a>`);
 }
 

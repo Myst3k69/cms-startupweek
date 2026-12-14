@@ -45,8 +45,9 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function renderBookingHtml(f: BookingFacts, baseUrl: string): string {
   const logo = `${baseUrl.replace(/\/+$/, "")}/logo-sw-email.png`;
   const meetLabel = f.meetUrl?.replace(/^https:\/\//, "");
+  // Boutons en <a> en ligne (et non en cellules côte à côte) : sur mobile ils passent à la ligne au lieu de déborder.
   const visioButton = f.meetUrl
-    ? `<td bgcolor="${C.mint}" style="background-color:${C.mint};border-radius:12px;"><a href="${esc(f.meetUrl)}" style="display:inline-block;padding:16px 24px;font-size:15px;font-weight:700;color:${C.navy};text-decoration:none;white-space:nowrap;">Rejoindre la visio&nbsp;&nbsp;→</a></td><td width="10" bgcolor="${C.navy}" style="background-color:${C.navy};"></td>`
+    ? `<a href="${esc(f.meetUrl)}" style="display:inline-block;margin:0 10px 10px 0;padding:16px 24px;border-radius:12px;background-color:${C.mint};font-size:15px;font-weight:700;color:${C.navy};text-decoration:none;white-space:nowrap;">Rejoindre la visio&nbsp;&nbsp;→</a>`
     : "";
   const directLink = f.meetUrl ? `<p style="margin:16px 0 0;font-size:12px;color:${C.soft};">Lien direct : <a href="${esc(f.meetUrl)}" style="color:${C.soft};text-decoration:none;">${esc(meetLabel ?? "")}</a></p>` : "";
   const step = (n: string, title: string, note: string, last = false) =>
@@ -64,13 +65,12 @@ export function renderBookingHtml(f: BookingFacts, baseUrl: string): string {
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
       <td bgcolor="${C.navy}" style="vertical-align:middle;background-color:${C.navy};"><img src="${esc(logo)}" width="36" height="36" alt="" style="display:inline-block;vertical-align:middle;border:0;"><span style="display:inline-block;vertical-align:middle;margin-left:10px;font-size:18px;font-weight:700;letter-spacing:.2px;color:#ffffff;">STARTUPWEEK</span></td>
     </tr></table>
-    <p style="margin:44px 0 16px;font-size:11px;font-weight:700;letter-spacing:2.4px;color:${C.mint};">ÉCHANGE DE 30 MINUTES &nbsp;·&nbsp; EN VISIO</p>
+    <p style="margin:44px 0 16px;font-size:11px;font-weight:700;letter-spacing:2.4px;color:${C.mint};"><span style="white-space:nowrap;">ÉCHANGE DE 30 MINUTES</span> <span style="white-space:nowrap;">&nbsp;·&nbsp; EN VISIO</span></p>
     <h1 style="margin:0;font-size:40px;line-height:1.1;font-weight:700;letter-spacing:-1px;color:#ffffff;">Votre échange<br><span style="color:${C.mint};">est réservé.</span></h1>
     <p style="margin:22px 0 0;font-size:16px;line-height:1.65;color:#d5dee5;">Bonjour ${esc(f.firstName)}, rendez-vous <strong style="color:#ffffff;">${esc(f.date)} à ${esc(f.time)}</strong> (heure de Paris) avec Aurélien. Une idée cadrée ou juste une intuition : on fera le point ensemble sur la suite à donner.</p>
-    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:30px 0 0;"><tr>
-      ${visioButton}
-      <td bgcolor="${C.navy}" style="background-color:${C.navy};border:1px solid #5d7585;border-radius:12px;"><a href="${esc(f.kitUrl)}" style="display:inline-block;padding:15px 20px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;white-space:nowrap;">Voir le kit</a></td>
-    </tr></table>
+    <div style="margin:30px 0 0;">
+      ${visioButton}<a href="${esc(f.kitUrl)}" style="display:inline-block;margin:0 0 10px;padding:15px 20px;border:1px solid #5d7585;border-radius:12px;background-color:${C.navy};font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;white-space:nowrap;">Voir le kit</a>
+    </div>
     ${directLink}
   </td></tr>
   <tr><td bgcolor="#ffffff" style="background-color:#ffffff;padding:34px 36px 8px;color:${C.body};font-size:15px;line-height:1.6;">
