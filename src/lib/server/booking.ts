@@ -18,11 +18,11 @@ import { fillEmailTemplate, unfilledVariables } from "@/lib/email-template";
 import type { Application, ApplicationStatus, Contact, EntityRef } from "@/lib/domain/types";
 import { normalizeEmail, upsertContact } from "./intake";
 import type { CrmAdminClient } from "./supabase-admin";
+import { BOOKING_TEMPLATE_ID } from "./email-booking-layout";
 
 type Row = Record<string, unknown>;
 
 /** Modèle modifiable dans Emails → Modèles (créé par la migration `calendar_bookings`). */
-export const BOOKING_TEMPLATE_ID = "tpl_booking_preparation";
 export const DIGITAL_STARTER_KIT_URL = "https://www.startupweek.tech/digital-starter-kit";
 const BOOKING_TIMEZONE = "Europe/Paris";
 
