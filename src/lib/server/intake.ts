@@ -1294,7 +1294,7 @@ export function buildAckEmail(kind: AckKind, to: string, vars: Record<string, st
   const body = strip(fillEmailTemplate(tpl.body, vars));
   const unfilled = missingVariables(tpl.subject, tpl.body).filter((v) => !(v in vars));
   if (unfilled.length) console.warn(`[intake] accusé ${kind} : variables inconnues retirées (${unfilled.join(", ")})`);
-  const rendered = renderEmail(body);
+  const rendered = renderEmail(body, { subject });
   return { to, subject, text: rendered.text, html: rendered.html };
 }
 
