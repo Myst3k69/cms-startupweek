@@ -110,7 +110,7 @@ async function processOne(db: CrmAdminClient, send: EmailSender, msg: Row, categ
   }
 
   const unsubscribeUrl = marketing ? vars.lien_desinscription : undefined;
-  const rendered = renderEmail(body, { unsubscribeUrl });
+  const rendered = renderEmail(body, { unsubscribeUrl, subject, baseUrl: opts.baseUrl });
   // Email de préparation d'un entretien : mise en page à la charte (le texte reste la version brute).
   if (String(msg.template_id ?? "") === BOOKING_TEMPLATE_ID) {
     rendered.html = renderBookingEmail(subject, body, opts.baseUrl) ?? rendered.html;
