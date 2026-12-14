@@ -12,6 +12,7 @@
  */
 import type { CrmAdminClient } from "./supabase-admin";
 import { renderEmail, type EmailSender } from "./mailer";
+import { BOOKING_TEMPLATE_ID, renderBookingEmail } from "./email-booking-layout";
 import { unfilledVariables } from "@/lib/email-template";
 import type { EntityRef } from "@/lib/domain/types";
 
@@ -110,6 +111,10 @@ async function processOne(db: CrmAdminClient, send: EmailSender, msg: Row, categ
 
   const unsubscribeUrl = marketing ? vars.lien_desinscription : undefined;
   const rendered = renderEmail(body, { unsubscribeUrl });
+  // Email de préparation d'un entretien : mise en page à la charte (le texte reste la version brute).
+  if (String(msg.template_id ?? "") === BOOKING_TEMPLATE_ID) {
+    rendered.html = renderBookingEmail(subject, body, opts.baseUrl) ?? rendered.html;
+  }
   const result = await send({
     to,
     subject: subject.replace(/\s+/g, " "),
