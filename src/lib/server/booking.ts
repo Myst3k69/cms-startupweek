@@ -32,17 +32,24 @@ const FALLBACK_TEMPLATE = {
   body: "Bonjour {{prenom}},\n\nVotre échange de 30 minutes avec Aurélien est bien réservé : {{date_rdv}} à {{heure_rdv}} (heure de Paris).\n\nLien de la visio : {{lien_visio}}\n\nPour que ce temps nous serve au maximum, parcourez avant l'échange notre Digital Starter Kit : les bases du MVP, du produit digital et de l'IA, pour arriver avec les bonnes questions.\n\nAccéder au kit : {{lien_kit}}\n\nSi le créneau ne vous convient plus, répondez simplement à cet email.\n\nÀ très bientôt,\nL'équipe StartupWeek",
 };
 
-export const calendarBookingSchema = z.object({
-  /** Identifiant de l'événement Google Agenda (clé d'idempotence). */
-  eventId: z.string().trim().min(1).max(256),
-  status: z.enum(["confirmed", "tentative", "cancelled"]).default("confirmed"),
-  start: z.iso.datetime({ offset: true }),
-  end: z.iso.datetime({ offset: true }).optional(),
-  /** Email de l'invité (le prospect), pas celui de l'organisateur. */
-  attendeeEmail: z.email().max(254),
-  attendeeName: z.string().trim().max(200).optional(),
-  meetUrl: z.url().max(500).optional(),
-});
+export const calendarBookingSchema = z
+  .object({
+    /** Identifiant de l'événement Google Agenda (clé d'idempotence). */
+    eventId: z.string().trim().min(1).max(256),
+    status: z.enum(["confirmed", "tentative", "cancelled"]).default("confirmed"),
+    start: z.iso.datetime({ offset: true }).optional(),
+    end: z.iso.datetime({ offset: true }).optional(),
+    /** Email de l'invité (le prospect), pas celui de l'organisateur. */
+    attendeeEmail: z.email().max(254).optional(),
+    attendeeName: z.string().trim().max(200).optional(),
+    meetUrl: z.url().max(500).optional(),
+  })
+  .superRefine((v, ctx) => {
+    // Google n'envoie parfois que l'identifiant pour un événement annulé : seul `eventId` est alors requis.
+    if (v.status === "cancelled") return;
+    if (!v.start) ctx.addIssue({ code: "custom", path: ["start"], message: "start est requis hors annulation" });
+    if (!v.attendeeEmail) ctx.addIssue({ code: "custom", path: ["attendeeEmail"], message: "attendeeEmail est requis hors annulation" });
+  });
 export type CalendarBooking = z.infer<typeof calendarBookingSchema>;
 
 export type BookingOutcome = "created" | "rescheduled" | "cancelled" | "duplicate" | "ignored";
@@ -124,7 +131,7 @@ async function advanceApplication(db: CrmAdminClient, app: Application, startIso
 }
 
 /** Construit l'email de préparation et le met en file d'envoi. */
-async function queuePreparationEmail(db: CrmAdminClient, contact: Contact, booking: CalendarBooking): Promise<string> {
+async function queuePreparationEmail(db: CrmAdminClient, contact: Contact, booking: CalendarBooking & { start: string }): Promise<string> {
   const { data: tplRow } = await db.from("email_templates").select("subject, body").eq("id", BOOKING_TEMPLATE_ID).maybeSingle();
   const tpl = tplRow ? { subject: String((tplRow as Row).subject ?? ""), body: String((tplRow as Row).body ?? "") } : FALLBACK_TEMPLATE;
   const { date, time } = formatBookingDate(booking.start);
@@ -157,8 +164,10 @@ async function queuePreparationEmail(db: CrmAdminClient, contact: Contact, booki
 
 /** Traite un événement de l'agenda (création, déplacement, annulation). */
 export async function handleCalendarBooking(db: CrmAdminClient, input: CalendarBooking): Promise<BookingResult> {
-  const email = normalizeEmail(input.attendeeEmail);
   const cancelled = input.status === "cancelled";
+  const start = input.start ?? "";
+  const email = input.attendeeEmail ? normalizeEmail(input.attendeeEmail) : "";
+  if (!cancelled && (!start || !email)) throw new BookingError("input", { message: "start et attendeeEmail sont requis hors annulation" });
 
   const { data: existingRow, error: selErr } = await db.from("calendar_bookings").select("*").eq("event_id", input.eventId).maybeSingle();
   fail("booking.select", selErr);
@@ -170,7 +179,7 @@ export async function handleCalendarBooking(db: CrmAdminClient, input: CalendarB
     const applicationId = (existing.application_id as string | null) ?? undefined;
     const base = { matched: existing.matched === true, contactId, applicationId, emailId: (existing.email_id as string | null) ?? undefined };
     const wasCancelled = existing.status === "annule";
-    const sameStart = new Date(String(existing.starts_at)).getTime() === new Date(input.start).getTime();
+    const sameStart = new Date(String(existing.starts_at)).getTime() === new Date(start).getTime();
 
     if (cancelled) {
       if (wasCancelled) return { outcome: "duplicate", ...base };
@@ -183,16 +192,16 @@ export async function handleCalendarBooking(db: CrmAdminClient, input: CalendarB
 
     const { error } = await db
       .from("calendar_bookings")
-      .update({ status: "confirme", starts_at: input.start, ends_at: input.end ?? null, meet_url: input.meetUrl ?? null, updated_at: new Date().toISOString() })
+      .update({ status: "confirme", starts_at: start, ends_at: input.end ?? null, meet_url: input.meetUrl ?? null, updated_at: new Date().toISOString() })
       .eq("event_id", input.eventId);
     fail("booking.reschedule", error);
     if (applicationId) {
-      const { error: appErr } = await db.from("applications").update({ interview_at: input.start, updated_at: new Date().toISOString() }).eq("id", applicationId);
+      const { error: appErr } = await db.from("applications").update({ interview_at: start, updated_at: new Date().toISOString() }).eq("id", applicationId);
       fail("application.reschedule", appErr);
     }
     if (contactId) {
-      const { date, time } = formatBookingDate(input.start);
-      await logActivity(db, "systeme", { entity: "contacts", id: contactId }, `Entretien déplacé au ${date} à ${time} (agenda)`, { eventId: input.eventId, startedAt: input.start });
+      const { date, time } = formatBookingDate(start);
+      await logActivity(db, "systeme", { entity: "contacts", id: contactId }, `Entretien déplacé au ${date} à ${time} (agenda)`, { eventId: input.eventId, startedAt: start });
     }
     return { outcome: "rescheduled", ...base };
   }
@@ -204,7 +213,7 @@ export async function handleCalendarBooking(db: CrmAdminClient, input: CalendarB
   const { error: claimErr } = await db.from("calendar_bookings").insert({
     event_id: input.eventId,
     email,
-    starts_at: input.start,
+    starts_at: start,
     ends_at: input.end ?? null,
     status: "confirme",
     meet_url: input.meetUrl ?? null,
@@ -229,17 +238,17 @@ export async function handleCalendarBooking(db: CrmAdminClient, input: CalendarB
     );
 
     const app = await findOpenApplication(db, contact.id);
-    const applicationStatus = app ? await advanceApplication(db, app, input.start, input.eventId) : undefined;
+    const applicationStatus = app ? await advanceApplication(db, app, start, input.eventId) : undefined;
 
-    const emailId = await queuePreparationEmail(db, contact, input);
+    const emailId = await queuePreparationEmail(db, contact, { ...input, start });
 
-    const { date, time } = formatBookingDate(input.start);
+    const { date, time } = formatBookingDate(start);
     await logActivity(
       db,
       "systeme",
       { entity: "contacts", id: contact.id },
       app ? `Entretien réservé le ${date} à ${time} (agenda) — email de préparation en file` : `Entretien réservé le ${date} à ${time} (agenda) — aucune candidature ouverte pour cet email, à qualifier`,
-      { eventId: input.eventId, startedAt: input.start, matched: Boolean(app) },
+      { eventId: input.eventId, startedAt: start, matched: Boolean(app) },
     );
 
     // L'email est déjà en file : un échec ici ne doit ni libérer la réservation (double envoi au
