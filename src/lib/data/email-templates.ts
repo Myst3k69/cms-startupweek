@@ -34,12 +34,8 @@ export const EMAIL_TEMPLATES: TemplateDef[] = [
     subject: "Candidature reçue - StartupWeek",
     body:
       "Bonjour {{prenom}},\n\n" +
-      "Merci pour votre candidature ! Nous l'avons bien reçue et notre équipe va examiner attentivement votre profil et votre projet.\n\n" +
+      "Merci pour votre candidature ! Nous l'avons bien reçue.\n\n" +
       "Session demandée : {{session}}\nDates : {{dates_session}}\nLieu : {{lieu}}\n\n" +
-      "Prochaines étapes :\n" +
-      "- Examen de votre dossier (2 à 3 jours ouvrés)\n" +
-      "- Entretien de sélection si votre profil correspond : nous vous contactons pour convenir d'un échange\n" +
-      "- Réponse définitive par email, avec toutes les informations pratiques\n\n" +
       "En attendant, découvrez notre programme et les témoignages de nos anciens participants : https://www.startupweek.tech\n\n" +
       "Une question ? Répondez simplement à cet email." +
       SIGNATURE,
