@@ -1419,7 +1419,7 @@ async function findOrCreateOrganization(db: CrmAdminClient, draft: OrganizationD
   return (data as Row).id as ID;
 }
 
-async function upsertContact(db: CrmAdminClient, draft: ContactDraft, orgId: ID | undefined, attempt = 0): Promise<{ contact: Contact; created: boolean }> {
+export async function upsertContact(db: CrmAdminClient, draft: ContactDraft, orgId: ID | undefined, attempt = 0): Promise<{ contact: Contact; created: boolean }> {
   const { data: existingRow, error } = await db.from("contacts").select("*").eq("email", normalizeEmail(draft.email)).maybeSingle();
   fail("contact.select", error);
   const existing = existingRow ? fromRow<Contact>(existingRow as Row) : null;
