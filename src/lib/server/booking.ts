@@ -209,6 +209,10 @@ export async function handleCalendarBooking(db: CrmAdminClient, input: CalendarB
   // Événement inconnu déjà annulé : rien à faire.
   if (cancelled) return { outcome: "ignored", matched: false };
 
+  // Événement inconnu dont l'horaire est passé (ex. ancien rendez-vous modifié après la mise en service) :
+  // aucun email de préparation à envoyer, aucune candidature à faire avancer.
+  if (new Date(start).getTime() < Date.now()) return { outcome: "ignored", matched: false };
+
   // ── Nouvelle réservation : on réserve d'abord la ligne d'idempotence (deux appels simultanés) ──
   const { error: claimErr } = await db.from("calendar_bookings").insert({
     event_id: input.eventId,
