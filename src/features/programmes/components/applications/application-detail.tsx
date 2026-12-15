@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ArrowLeft, Ban, CalendarClock, CheckCircle2, FileSearch, Hourglass, LogOut, RotateCcw, Send, UserCheck } from "lucide-react";
+import { ArrowLeft, Ban, CalendarClock, CheckCircle2, FileSearch, Hourglass, LogOut, Moon, RotateCcw, Send, UserCheck } from "lucide-react";
 import {
   Badge,
   Button,
@@ -86,6 +86,7 @@ export function ApplicationDetail({ id }: { id: ID }) {
     const accept: ActionDef = { key: "accept", label: "Accepter", icon: CheckCircle2, to: "acceptee", variant: "primary" };
     const refuse: ActionDef = { key: "refuse", label: "Refuser", icon: Ban, to: "refusee", variant: "ghost", confirm: true };
     const wait: ActionDef = { key: "wait", label: "Mettre en liste d'attente", icon: Hourglass, to: "liste_attente", variant: "ghost" };
+    const sleep: ActionDef = { key: "sleep", label: "Mettre en veille", icon: Moon, to: "en_veille", variant: "ghost" };
     const withdraw: ActionDef = { key: "withdraw", label: "Désistement", icon: LogOut, to: "desistee", variant: "ghost", confirm: true };
     const convocation: ActionDef = {
       key: "convocation",
@@ -99,11 +100,11 @@ export function ApplicationDetail({ id }: { id: ID }) {
     };
     switch (app.status) {
       case "nouvelle":
-        return [{ key: "qualify", label: "Qualifier", icon: UserCheck, to: "qualifiee", variant: "primary" }, interview, wait, refuse];
+        return [{ key: "qualify", label: "Qualifier", icon: UserCheck, to: "qualifiee", variant: "primary" }, interview, wait, sleep, refuse];
       case "qualifiee":
-        return [accept, interview, wait, refuse];
+        return [accept, interview, wait, sleep, refuse];
       case "entretien":
-        return [accept, interview, wait, refuse];
+        return [accept, interview, wait, sleep, refuse];
       case "acceptee":
         return [{ key: "enroll", label: "Marquer inscrite (payée)", icon: UserCheck, to: "inscrite", variant: "primary" }, withdraw];
       case "inscrite":

@@ -311,7 +311,9 @@ export function sendInvoiceReminder(invoiceId: ID) {
  * Changement de statut d'une candidature + automatisations associées :
  * - acceptée → facture d'acompte + email d'acceptation (présentiel / distanciel) + tâche de suivi ;
  * - inscrite → contact « participant », facture de solde, tâche convocation ;
- * - refusée / hors cible → email de refus bienveillant (manquait dans n8n) ;
+ * - refusée → email de refus bienveillant (manquait dans n8n) ;
+ * - hors cible → aucun email : le candidat n'est pas refusé et reste contactable (autre prestation, budget débloqué plus tard…) ;
+ * - en veille → aucun email : projet à recontacter plus tard, la candidature sort du pipeline sans décision ;
  * - entretien → tâche de préparation.
  */
 export function changeApplicationStatus(applicationId: ID, status: ApplicationStatus): boolean {
@@ -366,7 +368,7 @@ export function changeApplicationStatus(applicationId: ID, status: ApplicationSt
       createTask({ title: `Envoyer la convocation — ${contactName(contact)} (${ev.code})`, kind: "qualiopi", dueAt: iso(Math.max(now + DAY, d)), related, automated: true });
     }
   }
-  if ((status === "refusee" || status === "hors_cible") && contact) {
+  if (status === "refusee" && contact) {
     const tpl = findTemplate("candidature", "refus");
     if (tpl) sendEmail({ to: contact.email, template: tpl, vars, related });
   }

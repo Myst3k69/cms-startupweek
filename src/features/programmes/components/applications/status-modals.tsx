@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CalendarClock, Clock3, LogOut, UserX, Ban, Hourglass } from "lucide-react";
+import { CalendarClock, Clock3, LogOut, UserX, Ban, Hourglass, Moon } from "lucide-react";
 import { Button, Checkbox, FormField, Input, Modal, Badge } from "@/components/ui";
 import { useEntity, useNow } from "@/lib/hooks";
 import { APPLICATION_EXITS, APPLICATION_STATUSES, labelOf, toneOf } from "@/lib/domain/constants";
@@ -70,8 +70,9 @@ export function InterviewModal({
 
 const EXIT_HELP: Record<string, { icon: React.ComponentType<{ className?: string }>; text: string }> = {
   liste_attente: { icon: Hourglass, text: "Session complète ou dossier à revoir : le candidat reste prioritaire si une place se libère." },
+  en_veille: { icon: Moon, text: "Projet à recontacter plus tard (budget, calendrier…) : aucun email n'est envoyé, le contact reste joignable." },
   refusee: { icon: Ban, text: "Décision datée et email de refus bienveillant envoyé automatiquement." },
-  hors_cible: { icon: UserX, text: "Profil hors cible : tunnel marqué « out of scope » et email de refus envoyé." },
+  hors_cible: { icon: UserX, text: "Profil hors cible : tunnel marqué « out of scope ». Aucun email n'est envoyé, le contact reste joignable." },
   desistee: { icon: LogOut, text: "Le candidat renonce : la place est libérée sur la session." },
 };
 
