@@ -159,7 +159,8 @@ export function stampFromLog(activities: Activity[], entity: EntityName, id: ID,
  * (contrairement à `findTemplate`, on ne veut pas envoyer un email d'acceptation à la place d'une invitation).
  */
 export function templateMatching(category: TemplateCategory, ...keywords: string[]) {
-  const list = crm().emailTemplates.filter((t) => t.category === category);
+  // Les modèles `tpl_booking_*` (préparation, rappel) exigent date, heure et lien de visio : on ne les prend jamais par mot-clé.
+  const list = crm().emailTemplates.filter((t) => t.category === category && !t.id.startsWith("tpl_booking"));
   for (const k of keywords) {
     const found = list.find((t) => `${t.name} ${t.subject}`.toLowerCase().includes(k.toLowerCase()));
     if (found) return found;
@@ -167,8 +168,32 @@ export function templateMatching(category: TemplateCategory, ...keywords: string
   return undefined;
 }
 
-/** Planifie (ou replanifie) l'entretien : date, passage en « Entretien planifié », invitation email. */
-export function scheduleInterview(applicationId: ID, iso: string | undefined, notify: boolean): MoveResult {
+/** Modèle de l'email de préparation d'entretien (créé par la migration `calendar_bookings`) et lien du kit. */
+const BOOKING_PREPARATION_TEMPLATE_ID = "tpl_booking_preparation";
+const DIGITAL_STARTER_KIT_URL = "https://www.startupweek.tech/digital-starter-kit";
+
+/** Date et heure d'un rendez-vous, à l'heure de Paris (même format que les réservations de l'agenda). */
+function bookingDateParts(startIso: string): { date: string; time: string } {
+  const start = new Date(startIso);
+  const date = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" }).format(start);
+  const time = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(start);
+  return { date, time };
+}
+
+/** Lien de visio valide (http/https) ou undefined. */
+export function cleanMeetUrl(raw: string | undefined): string | undefined {
+  const v = (raw ?? "").trim();
+  if (!v) return undefined;
+  try {
+    const u = new URL(v);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Planifie (ou replanifie) l'entretien : date, passage en « Entretien planifié », invitation email (avec lien de visio). */
+export function scheduleInterview(applicationId: ID, iso: string | undefined, notify: boolean, meetUrl?: string): MoveResult {
   const s = crm();
   const app = findById("applications", applicationId);
   if (!app) return { ok: false, tone: "danger", title: "Candidature introuvable" };
@@ -187,17 +212,31 @@ export function scheduleInterview(applicationId: ID, iso: string | undefined, no
     title = res.title;
   }
   if (notify && contact && iso) {
-    const tpl = templateMatching("candidature", "entretien");
-    sendEmail({
-      to: contact.email,
-      template: tpl,
-      subject: tpl ? undefined : "Votre entretien StartupWeek — {{date_entretien}}",
-      body: tpl
-        ? undefined
-        : "Bonjour {{prenom}},\n\nMerci pour votre candidature à la session {{session}} ({{code_session}}).\nNous vous proposons un entretien de 30 minutes le {{date_entretien}} (visio, lien envoyé la veille).\nSi le créneau ne vous convient pas, répondez simplement à cet email.\n\nÀ très vite,\nL'équipe StartupWeek",
-      vars: { prenom: contact.firstName, session: ev?.name, code_session: ev?.code, date_entretien: dateTime(iso) },
-      related: { entity: "applications", id: app.id },
-    });
+    const link = cleanMeetUrl(meetUrl);
+    const prep = crm().emailTemplates.find((t) => t.id === BOOKING_PREPARATION_TEMPLATE_ID);
+    if (prep) {
+      // Même email que celui des réservations de l'agenda : jamais envoyé sans lien de visio.
+      if (!link) return { ok: false, tone: "danger", title: "Lien de visio manquant", description: "Ajoutez le lien de la visio pour envoyer l'invitation, ou décochez l'envoi." };
+      const { date, time } = bookingDateParts(iso);
+      sendEmail({
+        to: contact.email,
+        template: prep,
+        vars: { prenom: contact.firstName, date_rdv: date, heure_rdv: time, lien_visio: link, lien_kit: DIGITAL_STARTER_KIT_URL },
+        related: { entity: "applications", id: app.id },
+      });
+    } else {
+      const tpl = templateMatching("candidature", "entretien");
+      sendEmail({
+        to: contact.email,
+        template: tpl,
+        subject: tpl ? undefined : "Votre entretien StartupWeek — {{date_entretien}}",
+        body: tpl
+          ? undefined
+          : "Bonjour {{prenom}},\n\nMerci pour votre candidature à la session {{session}} ({{code_session}}).\nNous vous proposons un entretien de 30 minutes le {{date_entretien}} (visio, lien envoyé la veille).\nSi le créneau ne vous convient pas, répondez simplement à cet email.\n\nÀ très vite,\nL'équipe StartupWeek",
+        vars: { prenom: contact.firstName, session: ev?.name, code_session: ev?.code, date_entretien: dateTime(iso) },
+        related: { entity: "applications", id: app.id },
+      });
+    }
     parts.push("invitation envoyée par email");
   }
   return { ok: true, tone: "success", title, description: parts.length ? `${capitalize(parts.join(" · "))}.` : undefined };

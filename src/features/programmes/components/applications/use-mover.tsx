@@ -43,8 +43,8 @@ export function useApplicationMover() {
         key={pending.app.id}
         app={pending.app}
         onClose={close}
-        onConfirm={(iso, notify) => {
-          const res = scheduleInterview(pending.app.id, iso, notify);
+        onConfirm={(iso, notify, meetUrl) => {
+          const res = scheduleInterview(pending.app.id, iso, notify, meetUrl);
           toast({ title: res.title, description: res.description, tone: res.tone });
           setPending(null);
         }}
