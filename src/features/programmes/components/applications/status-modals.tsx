@@ -8,6 +8,7 @@ import { APPLICATION_EXITS, APPLICATION_STATUSES, labelOf, toneOf } from "@/lib/
 import { contactName } from "@/lib/domain/selectors";
 import type { Application, ApplicationStatus } from "@/lib/domain/types";
 import { cn } from "@/lib/utils";
+import { cleanMeetUrl } from "../../lib/applications";
 import { DAY, fromDateTimeInput, toDateTimeInput } from "../../lib/sessions";
 
 /** Planification d'entretien (drag vers « Entretien planifié » ou action de la fiche). */
@@ -18,7 +19,7 @@ export function InterviewModal({
 }: {
   app: Application;
   onClose: () => void;
-  onConfirm: (iso: string | undefined, notify: boolean) => void;
+  onConfirm: (iso: string | undefined, notify: boolean, meetUrl?: string) => void;
 }) {
   const now = useNow();
   const contact = useEntity("contacts", app.contactId);
@@ -29,7 +30,10 @@ export function InterviewModal({
     return toDateTimeInput(d.toISOString());
   });
   const [notify, setNotify] = React.useState(true);
+  const [meetUrl, setMeetUrl] = React.useState("");
+  const linkOk = Boolean(cleanMeetUrl(meetUrl));
   const iso = fromDateTimeInput(value);
+  const send = notify && Boolean(iso) && linkOk;
   return (
     <Modal
       open
@@ -42,7 +46,7 @@ export function InterviewModal({
           <Button variant="ghost" onClick={onClose}>
             Annuler
           </Button>
-          <Button onClick={() => onConfirm(iso, notify && Boolean(iso))}>
+          <Button onClick={() => onConfirm(iso, send, meetUrl)}>
             <CalendarClock /> {app.status === "entretien" ? "Enregistrer" : "Planifier"}
           </Button>
         </>
@@ -52,13 +56,16 @@ export function InterviewModal({
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          onConfirm(iso, notify && Boolean(iso));
+          onConfirm(iso, send, meetUrl);
         }}
       >
         <FormField label="Date et heure de l'entretien" htmlFor="interview-at" hint="Laisser vide pour planifier plus tard.">
           <Input id="interview-at" type="datetime-local" value={value} onChange={(e) => setValue(e.target.value)} />
         </FormField>
-        <Checkbox checked={notify} onChange={(e) => setNotify(e.target.checked)} label="Envoyer l'invitation par email au candidat" disabled={!iso} />
+        <FormField label="Lien de la visio" htmlFor="interview-meet" hint="Obligatoire pour envoyer l'invitation (lien Google Meet, Zoom…).">
+          <Input id="interview-meet" type="url" inputMode="url" placeholder="https://meet.google.com/…" value={meetUrl} onChange={(e) => setMeetUrl(e.target.value)} />
+        </FormField>
+        <Checkbox checked={notify && linkOk} onChange={(e) => setNotify(e.target.checked)} label="Envoyer l'invitation par email au candidat" disabled={!iso || !linkOk} />
         <p className="rounded-md bg-surface-2 px-3 py-2 text-xs text-muted-foreground">
           <Clock3 className="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />
           Une tâche « Préparer l'entretien » est créée automatiquement pour le référent de la candidature.
