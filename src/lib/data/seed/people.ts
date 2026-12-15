@@ -206,6 +206,7 @@ const LEAD_STAGE: Record<ApplicationStatus, Application["leadStage"]> = {
   acceptee: "booking",
   inscrite: "enrichment",
   liste_attente: "booking",
+  en_veille: "qualification",
   refusee: "qualification",
   hors_cible: "out_of_scope",
   desistee: "booking",
@@ -218,6 +219,7 @@ const SCORE_RANGE: Record<ApplicationStatus, [number, number]> = {
   acceptee: [70, 90],
   inscrite: [68, 96],
   liste_attente: [62, 78],
+  en_veille: [20, 50],
   refusee: [25, 55],
   hors_cible: [5, 28],
   desistee: [60, 85],
@@ -361,6 +363,7 @@ export function buildPeople(ctx: SeedContext): void {
             refusee: [8, 40],
             hors_cible: [3, 30],
             liste_attente: [10, 30],
+            en_veille: [10, 30],
             nouvelle: [0, 0],
           };
           // Soldes en retard / partiels : inscriptions anciennes (solde émis à J-45, relances déjà parties).

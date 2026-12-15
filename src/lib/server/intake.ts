@@ -1518,7 +1518,7 @@ async function upsertApplication(
       .select("*")
       .eq("contact_id", contactId)
       .eq("event_id", session.id)
-      .not("status", "in", "(refusee,hors_cible,desistee)")
+      .not("status", "in", "(refusee,hors_cible,desistee,en_veille)")
       .limit(1)
       .maybeSingle();
     fail("application.select", error);
