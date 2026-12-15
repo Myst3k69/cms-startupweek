@@ -10,7 +10,7 @@
  *   3. l'email de préparation (lien visio + Digital Starter Kit) est mis en file : la base déclenche
  *      l'envoi (pg_net → /api/emails/dispatch), tracé dans la timeline du contact.
  *   4. un rappel court est mis en file pour partir 2 h avant la visio (jamais si la réservation est faite
- *      moins de 2 h avant) ; un déplacement le reprogramme, une annulation l'annule.
+ *      moins de 5 h avant, pour ne pas doubler l'email de préparation) ; un déplacement le reprogramme, une annulation l'annule.
  * `crm.calendar_bookings` garantit l'idempotence : un événement n'est traité qu'une fois ; un
  * déplacement ou une annulation met à jour la ligne et la candidature, sans nouvel email.
  */
@@ -32,6 +32,8 @@ const BOOKING_TIMEZONE = "Europe/Paris";
 export const REMINDER_TEMPLATE_ID = "tpl_booking_reminder";
 /** Le rappel part 2 h avant le début du rendez-vous. */
 export const REMINDER_LEAD_MS = 2 * 60 * 60 * 1000;
+/** Pas de rappel si la réservation est faite moins de 5 h avant : l'email de préparation vient de partir. */
+export const REMINDER_MIN_NOTICE_MS = 5 * 60 * 60 * 1000;
 
 const FALLBACK_REMINDER = {
   subject: "Rappel : votre échange StartupWeek à {{heure_rdv}}",
@@ -194,10 +196,11 @@ function queuePreparationEmail(db: CrmAdminClient, contact: Contact, booking: Ca
   });
 }
 
-/** Heure d'envoi du rappel (début − 2 h), ou undefined si elle est déjà passée. */
+/** Heure d'envoi du rappel (début − 2 h), ou undefined si elle est passée ou si le rendez-vous est à moins de 5 h. */
 export function reminderSendAt(startIso: string, nowMs = Date.now()): string | undefined {
-  const at = new Date(startIso).getTime() - REMINDER_LEAD_MS;
-  return Number.isFinite(at) && at > nowMs ? new Date(at).toISOString() : undefined;
+  const start = new Date(startIso).getTime();
+  const at = start - REMINDER_LEAD_MS;
+  return Number.isFinite(start) && start - nowMs >= REMINDER_MIN_NOTICE_MS && at > nowMs ? new Date(at).toISOString() : undefined;
 }
 
 /** Met le rappel en file. Un échec ne doit jamais bloquer la réservation : on journalise et on continue. */
