@@ -172,6 +172,7 @@ export function appStage(a: Application): number {
     case "refusee":
     case "liste_attente":
     case "en_veille":
+    case "no_show":
       return a.interviewAt ? 2 : 1;
     case "qualifiee":
       return 1;

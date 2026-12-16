@@ -94,7 +94,7 @@ const newId = (prefix: string) => `${prefix}_${randomUUID().replace(/-/g, "")}`;
 const isUniqueViolation = (error: { code?: string } | null) => error?.code === "23505";
 
 /** Statuts d'une candidature que l'agenda peut faire avancer (le tunnel, jamais une décision). */
-const BOOKABLE_STATUSES: readonly ApplicationStatus[] = ["nouvelle", "qualifiee", "entretien"];
+const BOOKABLE_STATUSES: readonly ApplicationStatus[] = ["nouvelle", "qualifiee", "entretien", "no_show"];
 
 export function formatBookingDate(startIso: string): { date: string; time: string } {
   const start = new Date(startIso);
@@ -132,7 +132,7 @@ async function findOpenApplication(db: CrmAdminClient, contactId: string): Promi
 /** Passe la candidature en « entretien » (sans jamais régresser) et enregistre l'horaire. */
 async function advanceApplication(db: CrmAdminClient, app: Application, startIso: string, eventId: string): Promise<ApplicationStatus> {
   const patch: Row = { interview_at: startIso, lead_stage: "booking", updated_at: new Date().toISOString() };
-  const advance = app.status === "nouvelle" || app.status === "qualifiee";
+  const advance = app.status === "nouvelle" || app.status === "qualifiee" || app.status === "no_show";
   if (advance) patch.status = "entretien";
   const { error } = await db.from("applications").update(patch).eq("id", app.id);
   fail("application.update", error);
