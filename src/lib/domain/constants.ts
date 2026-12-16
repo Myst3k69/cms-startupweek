@@ -400,6 +400,7 @@ export const APPLICATION_STATUSES = opts<ApplicationStatus>({
   inscrite: ["Inscrite (payée)", "success"],
   liste_attente: ["Liste d'attente", "warning"],
   en_veille: ["En veille", "info"],
+  no_show: ["No-show", "warning"],
   refusee: ["Refusée", "danger"],
   hors_cible: ["Hors cible", "neutral"],
   desistee: ["Désistée", "neutral"],
@@ -407,7 +408,7 @@ export const APPLICATION_STATUSES = opts<ApplicationStatus>({
 
 /** Colonnes du pipeline candidatures (les sorties sont regroupées à part). */
 export const APPLICATION_PIPELINE: ApplicationStatus[] = ["nouvelle", "qualifiee", "entretien", "acceptee", "inscrite"];
-export const APPLICATION_EXITS: ApplicationStatus[] = ["liste_attente", "en_veille", "refusee", "hors_cible", "desistee"];
+export const APPLICATION_EXITS: ApplicationStatus[] = ["liste_attente", "en_veille", "no_show", "refusee", "hors_cible", "desistee"];
 
 export const PERSONAS = opts<Persona>({
   tech: ["Profil tech", "accent"],

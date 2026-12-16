@@ -170,7 +170,7 @@ export function computeDashboard(s: Source, now: number, user?: User): Dashboard
     if (idx >= 0) return idx >= stage;
     if (a.status === "desistee") return stage <= 3;
     if (a.status === "liste_attente") return stage <= 2;
-    if (a.status === "refusee" || a.status === "en_veille") return a.interviewAt ? stage <= 2 : stage <= 1;
+    if (a.status === "refusee" || a.status === "en_veille" || a.status === "no_show") return a.interviewAt ? stage <= 2 : stage <= 1;
     return stage === 0;
   };
   const visitors90 = s.traffic.filter((d) => ts(d.date) >= now - 90 * DAY).reduce((a, d) => a + d.visitors, 0);

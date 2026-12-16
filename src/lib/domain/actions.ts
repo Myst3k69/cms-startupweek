@@ -313,6 +313,7 @@ export function sendInvoiceReminder(invoiceId: ID) {
  * - inscrite → contact « participant », facture de solde, tâche convocation ;
  * - refusée → email de refus bienveillant (manquait dans n8n) ;
  * - hors cible → aucun email : le candidat n'est pas refusé et reste contactable (autre prestation, budget débloqué plus tard…) ;
+ * - no-show → aucun email : le candidat ne s'est pas présenté à l'entretien, il reste joignable (relance, nouveau créneau) ;
  * - en veille → aucun email : projet à recontacter plus tard, la candidature sort du pipeline sans décision ;
  * - entretien → tâche de préparation.
  */

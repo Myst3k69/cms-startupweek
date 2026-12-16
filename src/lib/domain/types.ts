@@ -503,6 +503,7 @@ export type ApplicationStatus =
   | "inscrite"
   | "liste_attente"
   | "en_veille"
+  | "no_show"
   | "refusee"
   | "hors_cible"
   | "desistee";
