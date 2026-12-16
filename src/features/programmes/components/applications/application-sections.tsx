@@ -37,7 +37,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { useCrm } from "@/lib/store";
-import { createApplicationInvoice, sendConvocation, sendInvoiceReminder } from "@/lib/domain/actions";
+import { applicationDepositPercent, createApplicationInvoice, sendConvocation, sendInvoiceReminder } from "@/lib/domain/actions";
 import { FUNDING_SOURCES, INVOICE_KINDS, INVOICE_STATUSES, LIFECYCLES, PROJECT_STAGES, labelOf } from "@/lib/domain/constants";
 import { contactName, effectiveInvoiceStatus, invoiceBalance, invoiceTotal } from "@/lib/domain/selectors";
 import type { Application, Contact, EventSession, FundingSource, Invoice, Project } from "@/lib/domain/types";
@@ -469,9 +469,30 @@ export function PaymentCard({ app, event, invoices, canEdit }: { app: Applicatio
   const hasBalance = invoices.some((i) => i.kind === "solde" && i.status !== "annulee");
   const accepted = app.status === "acceptee" || app.status === "inscrite";
 
+  const stripeConnected = useCrm((s) => s.settings.stripeConnected);
   const createInv = (kind: "acompte" | "solde") => {
     const inv = createApplicationInvoice(app.id, kind);
-    if (inv) toast({ title: `Facture ${kind === "acompte" ? "d'acompte" : "de solde"} ${inv.number} créée`, description: `${money(invoiceTotal(inv).ttc)} — lien de paiement Stripe généré.` });
+    if (inv) toast({ title: `Facture ${kind === "acompte" ? "d'acompte" : "de solde"} ${inv.number} créée`, description: `${money(invoiceTotal(inv).ttc)}${stripeConnected ? " — lien de paiement Stripe généré." : " — règlement par virement."}` });
+  };
+
+  // Échéancier négocié (dérogation aux CGV) : modifiable tant que la facture concernée n'est pas émise.
+  const pct = applicationDepositPercent(app);
+  const [pctDraft, setPctDraft] = React.useState<string | null>(null); // saisie en cours ; null = valeur enregistrée
+  const total = app.amountDueCents || event?.priceCents || 0;
+  const firstCents = Math.round((total * pct) / 100);
+  const dayValue = (iso?: string) => (iso ? iso.slice(0, 10) : "");
+  const toIso = (day: string) => (day ? new Date(`${day}T12:00:00`).toISOString() : undefined);
+  const savePct = (raw: string) => {
+    const n = Math.round(Number(raw));
+    setPctDraft(null);
+    if (!Number.isFinite(n) || n < 10 || n > 100) {
+      toast({ title: "Part du 1er règlement : entre 10 et 100 %", tone: "danger" });
+      return;
+    }
+    if (n !== pct) update("applications", app.id, { depositPercent: n }, { log: `Échéancier : 1er règlement ${n} %` });
+  };
+  const saveDay = (key: "depositDueAt" | "balanceDueAt", day: string, label: string) => {
+    update("applications", app.id, { [key]: toIso(day) }, { log: `Échéancier : ${label} ${day ? date(toIso(day) as string) : "par défaut"}` });
   };
 
   return (
@@ -555,6 +576,45 @@ export function PaymentCard({ app, event, invoices, canEdit }: { app: Applicatio
             ) : null}
           </div>
         ) : null}
+
+        <div className="space-y-3 border-t border-border pt-4">
+          <div className="text-xs font-medium text-foreground">Échéancier</div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+            <FormField label="1er règlement (%)" htmlFor={`dep-pct-${app.id}`} hint="10 à 100 % · 30 % = CGV, 50 % = en deux fois">
+              <div className="space-y-1.5">
+                <Input
+                  id={`dep-pct-${app.id}`}
+                  type="number"
+                  inputMode="numeric"
+                  min={10}
+                  max={100}
+                  step={1}
+                  value={pctDraft ?? String(pct)}
+                  disabled={!canEdit || hasDeposit}
+                  onChange={(e) => setPctDraft(e.target.value)}
+                  onBlur={() => savePct(pctDraft ?? String(pct))}
+                />
+                <div className="flex flex-wrap gap-1">
+                  {[30, 50, 100].map((v) => (
+                    <Button key={v} size="xs" variant="ghost" disabled={!canEdit || hasDeposit} onClick={() => savePct(String(v))}>
+                      {v} %
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            </FormField>
+            <FormField label="Échéance du 1er règlement" htmlFor={`dep-due-${app.id}`} hint="Vide : 7 jours après l'acceptation">
+              <Input id={`dep-due-${app.id}`} type="date" value={dayValue(app.depositDueAt)} disabled={!canEdit || hasDeposit} onChange={(e) => saveDay("depositDueAt", e.target.value, "1er règlement au")} />
+            </FormField>
+            <FormField label="Échéance du solde" htmlFor={`bal-due-${app.id}`} hint="Vide : J-30 avant la session">
+              <Input id={`bal-due-${app.id}`} type="date" value={dayValue(app.balanceDueAt)} disabled={!canEdit || hasBalance} onChange={(e) => saveDay("balanceDueAt", e.target.value, "solde au")} />
+            </FormField>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {pct >= 100 ? `Règlement en une fois : ${money(total)}.` : `1er règlement ${money(firstCents)} (${pct} %), puis solde ${money(total - firstCents)} (${100 - pct} %).`}
+            {hasDeposit ? " Facture d'acompte déjà émise : l'échéancier est figé (modifiez la facture si besoin)." : ""}
+          </p>
+        </div>
 
         <div className="grid grid-cols-1 gap-3 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
           <FormField label="Financement" htmlFor={`funding-${app.id}`}>

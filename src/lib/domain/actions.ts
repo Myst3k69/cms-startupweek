@@ -212,7 +212,13 @@ export function createInvoice(data: Omit<Invoice, "id" | "createdAt" | "updatedA
   return inv;
 }
 
-/** Facture d'acompte (CGV : 30 %) ou de solde (70 %, exigible à J-30) pour une candidature. */
+/** Part du 1er règlement d'une candidature : échéancier négocié, sinon acompte des CGV. */
+export function applicationDepositPercent(app: Pick<Application, "depositPercent"> | undefined): number {
+  const own = app?.depositPercent;
+  return typeof own === "number" && own >= 10 && own <= 100 ? Math.round(own) : crm().settings.depositPercent;
+}
+
+/** Facture d'acompte (CGV : 30 %, ou part négociée) ou de solde (le reste) pour une candidature. */
 export function createApplicationInvoice(applicationId: ID, kind: Extract<InvoiceKind, "acompte" | "solde">) {
   const s = crm();
   const app = findById("applications", applicationId);
@@ -221,10 +227,22 @@ export function createApplicationInvoice(applicationId: ID, kind: Extract<Invoic
   if (!ev) return undefined;
   const already = s.invoices.find((i) => i.applicationId === app.id && i.kind === kind && i.status !== "annulee");
   if (already) return already;
-  const pct = kind === "acompte" ? s.settings.depositPercent : 100 - s.settings.depositPercent;
-  const ttc = Math.round((ev.priceCents * pct) / 100);
+  const depositPct = applicationDepositPercent(app);
+  const pct = kind === "acompte" ? depositPct : 100 - depositPct;
+  if (pct <= 0) return undefined; // règlement en une fois : pas de facture de solde
+  // Les montants se calculent sur le prix de la session, sauf montant dû déjà figé sur la candidature.
+  const base = app.amountDueCents || ev.priceCents;
+  const deposit = Math.round((base * depositPct) / 100);
+  const ttc = kind === "acompte" ? deposit : base - deposit; // le solde absorbe l'éventuel centime d'arrondi
   const now = nowMs();
-  const due = kind === "acompte" ? now + 7 * DAY : Math.max(now + 7 * DAY, new Date(ev.startAt).getTime() - s.settings.balanceDaysBefore * DAY);
+  const depositDue = app.depositDueAt ? Date.parse(app.depositDueAt) : now + 7 * DAY;
+  const due =
+    kind === "acompte"
+      ? depositDue
+      : app.balanceDueAt
+        ? Date.parse(app.balanceDueAt)
+        : Math.max(now + 7 * DAY, new Date(ev.startAt).getTime() - s.settings.balanceDaysBefore * DAY, depositDue + DAY);
+  const stripe = s.settings.stripeConnected;
   const inv = createInvoice({
     kind,
     status: "emise",
@@ -234,10 +252,11 @@ export function createApplicationInvoice(applicationId: ID, kind: Extract<Invoic
     issuedAt: iso(now),
     dueAt: iso(due),
     lines: [lineFromTtc(`${kind === "acompte" ? `Acompte ${pct} %` : `Solde ${pct} %`} — ${ev.name} (${ev.code})`, ttc)],
-    preferredMethod: "stripe",
-    stripePaymentLink: `https://buy.stripe.com/test_${uid("pl").slice(3)}`,
+    preferredMethod: stripe ? "stripe" : "virement",
+    // Lien de paiement uniquement si Stripe est réellement connecté (sinon l'email n'aurait qu'un lien factice).
+    ...(stripe ? { stripePaymentLink: `https://buy.stripe.com/test_${uid("pl").slice(3)}` } : {}),
   });
-  s.update("applications", app.id, { amountDueCents: ev.priceCents, invoiceId: app.invoiceId ?? inv.id });
+  s.update("applications", app.id, { amountDueCents: base, invoiceId: app.invoiceId ?? inv.id });
   return inv;
 }
 
@@ -347,7 +366,7 @@ export function changeApplicationStatus(applicationId: ID, status: ApplicationSt
     date_fin: ev ? date(ev.endAt, "d MMMM yyyy") : "",
     duree: ev ? `${ev.durationHours} h` : "",
     lieu: ev?.city,
-    montant_acompte: ev ? money(Math.round((ev.priceCents * s.settings.depositPercent) / 100)) : "",
+    montant_acompte: ev ? money(Math.round(((app.amountDueCents || ev.priceCents) * applicationDepositPercent(app)) / 100)) : "",
   };
   const related = { entity: "applications" as const, id: app.id };
 

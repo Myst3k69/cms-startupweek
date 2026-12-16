@@ -549,6 +549,10 @@ export interface Application extends BaseEntity {
   amountDueCents: Cents;
   amountPaidCents: Cents;
   invoiceId?: ID;
+  // échéancier négocié (dérogation aux CGV) : absent = CGV (acompte `settings.depositPercent`, échéances par défaut)
+  depositPercent?: number; // part du 1er règlement, 10-100 % (le solde = le reste)
+  depositDueAt?: ISODate; // échéance du 1er règlement
+  balanceDueAt?: ISODate; // échéance du solde
   idempotencyKey?: string; // Lead ID du tunnel
   utm?: Utm;
 }
