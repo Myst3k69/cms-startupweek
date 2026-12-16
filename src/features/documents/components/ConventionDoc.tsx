@@ -4,6 +4,7 @@ import * as React from "react";
 import { FileSignature } from "lucide-react";
 import { useActions, useCollection, useEntity, useNow, useSession, useSettings } from "@/lib/hooks";
 import { FUNDING_SOURCES, labelOf } from "@/lib/domain/constants";
+import { applicationDepositPercent } from "@/lib/domain/actions";
 import { contactName } from "@/lib/domain/selectors";
 import type { ID } from "@/lib/domain/types";
 import { date, dateRange, money } from "@/lib/format";
@@ -46,11 +47,12 @@ export function ConventionDoc({ applicationId }: { applicationId: ID }) {
   const legalBasis = company ? "Articles L.6353-1 et D.6353-1 du Code du travail" : "Articles L.6353-3 à L.6353-7 du Code du travail";
   const rep = legalRepresentative(users);
   const disabilityLead = users.find((u) => u.id === settings.disabilityLeadId);
-  const price = priceParts(app.amountDueCents || ev.priceCents, settings);
+  const depositPct = applicationDepositPercent(app, settings.depositPercent);
+  const price = priceParts(app.amountDueCents || ev.priceCents, settings, depositPct);
   const days = programDays(ev);
   const party = company ? "du client" : "du stagiaire";
   const ref = docRef("CF", ev.startAt, app.number);
-  const balanceDate = balanceDueDate(ev, settings);
+  const balanceDate = app.balanceDueAt ?? balanceDueDate(ev, settings);
 
   const notes: React.ReactNode[] = [];
   if (/compl[ée]ter/i.test(settings.nda)) notes.push("Numéro de déclaration d'activité (NDA) non renseigné : à compléter dans les paramètres avant tout envoi.");
@@ -191,17 +193,23 @@ export function ConventionDoc({ applicationId }: { applicationId: ID }) {
             </thead>
             <tbody>
               <tr className="border-b border-border">
-                <td className="py-1.5 pr-2">Acompte ({settings.depositPercent} %)</td>
-                <td className="py-1.5 pr-2">{company ? "À la signature de la convention" : "À l'inscription, à l'issue du délai de rétractation"}</td>
+                <td className="py-1.5 pr-2">{depositPct >= 100 ? "Prix de la formation (100 %)" : `Acompte (${depositPct} %)`}</td>
+                <td className="py-1.5 pr-2">
+                  {company ? "À la signature de la convention" : "À l'inscription, à l'issue du délai de rétractation"}
+                  {app.depositDueAt ? `, au plus tard le ${date(app.depositDueAt, "d MMMM yyyy")}` : ""}
+                </td>
                 <td className="tabular py-1.5 text-right">{money(price.deposit, true)}</td>
               </tr>
-              <tr className="border-b border-border">
-                <td className="py-1.5 pr-2">Solde ({100 - settings.depositPercent} %)</td>
-                <td className="py-1.5 pr-2">
-                  Au plus tard le {date(balanceDate, "d MMMM yyyy")} (J-{settings.balanceDaysBefore})
-                </td>
-                <td className="tabular py-1.5 text-right">{money(price.balance, true)}</td>
-              </tr>
+              {depositPct < 100 ? (
+                <tr className="border-b border-border">
+                  <td className="py-1.5 pr-2">Solde ({100 - depositPct} %)</td>
+                  <td className="py-1.5 pr-2">
+                    Au plus tard le {date(balanceDate, "d MMMM yyyy")}
+                    {app.balanceDueAt ? "" : ` (J-${settings.balanceDaysBefore})`}
+                  </td>
+                  <td className="tabular py-1.5 text-right">{money(price.balance, true)}</td>
+                </tr>
+              ) : null}
               <tr>
                 <td className="py-1.5 pr-2 font-semibold" colSpan={2}>
                   Total

@@ -92,10 +92,10 @@ export function includesLodging(ev: EventSession) {
   return !isRemote(ev) && ev.highlights.some((h) => /hébergement/i.test(h));
 }
 
-export function priceParts(priceTtcCents: number, settings: Settings) {
+export function priceParts(priceTtcCents: number, settings: Settings, depositPercent: number = settings.depositPercent) {
   const vatRate = settings.vatExempt ? 0 : 20;
   const ht = vatRate ? Math.round(priceTtcCents / (1 + vatRate / 100)) : priceTtcCents;
-  const deposit = Math.round((priceTtcCents * settings.depositPercent) / 100);
+  const deposit = Math.round((priceTtcCents * depositPercent) / 100);
   return { ttc: priceTtcCents, ht, vat: priceTtcCents - ht, vatRate, deposit, balance: priceTtcCents - deposit };
 }
 

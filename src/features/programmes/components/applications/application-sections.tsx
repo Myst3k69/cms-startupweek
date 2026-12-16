@@ -37,7 +37,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { useCrm } from "@/lib/store";
-import { applicationDepositPercent, createApplicationInvoice, sendConvocation, sendInvoiceReminder } from "@/lib/domain/actions";
+import { applicationDepositPercent, createApplicationInvoice, maxDepositPercent, sendConvocation, sendInvoiceReminder } from "@/lib/domain/actions";
 import { FUNDING_SOURCES, INVOICE_KINDS, INVOICE_STATUSES, LIFECYCLES, PROJECT_STAGES, labelOf } from "@/lib/domain/constants";
 import { contactName, effectiveInvoiceStatus, invoiceBalance, invoiceTotal } from "@/lib/domain/selectors";
 import type { Application, Contact, EventSession, FundingSource, Invoice, Project } from "@/lib/domain/types";
@@ -476,7 +476,9 @@ export function PaymentCard({ app, event, invoices, canEdit }: { app: Applicatio
   };
 
   // Échéancier négocié (dérogation aux CGV) : modifiable tant que la facture concernée n'est pas émise.
-  const pct = applicationDepositPercent(app);
+  const depositDefault = useCrm((s) => s.settings.depositPercent);
+  const pct = applicationDepositPercent(app, depositDefault);
+  const maxPct = maxDepositPercent(app); // 30 % si le stagiaire finance lui-même (art. L.6353-6)
   const [pctDraft, setPctDraft] = React.useState<string | null>(null); // saisie en cours ; null = valeur enregistrée
   const total = app.amountDueCents || event?.priceCents || 0;
   const firstCents = Math.round((total * pct) / 100);
@@ -485,8 +487,12 @@ export function PaymentCard({ app, event, invoices, canEdit }: { app: Applicatio
   const savePct = (raw: string) => {
     const n = Math.round(Number(raw));
     setPctDraft(null);
-    if (!Number.isFinite(n) || n < 10 || n > 100) {
-      toast({ title: "Part du 1er règlement : entre 10 et 100 %", tone: "danger" });
+    if (!Number.isFinite(n) || n < 10 || n > maxPct) {
+      toast({
+        title: `Part du 1er règlement : entre 10 et ${maxPct} %`,
+        description: maxPct < 100 ? "Stagiaire qui finance lui-même : au-delà de 30 %, le paiement est interdit après le délai de rétractation (art. L.6353-6)." : undefined,
+        tone: "danger",
+      });
       return;
     }
     if (n !== pct) update("applications", app.id, { depositPercent: n }, { log: `Échéancier : 1er règlement ${n} %` });
@@ -580,14 +586,14 @@ export function PaymentCard({ app, event, invoices, canEdit }: { app: Applicatio
         <div className="space-y-3 border-t border-border pt-4">
           <div className="text-xs font-medium text-foreground">Échéancier</div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-            <FormField label="1er règlement (%)" htmlFor={`dep-pct-${app.id}`} hint="10 à 100 % · 30 % = CGV, 50 % = en deux fois">
+            <FormField label="1er règlement (%)" htmlFor={`dep-pct-${app.id}`} hint={maxPct < 100 ? "10 à 30 % (plafond légal, financement personnel)" : "10 à 100 % · 30 % = CGV, 50 % = en deux fois"}>
               <div className="space-y-1.5">
                 <Input
                   id={`dep-pct-${app.id}`}
                   type="number"
                   inputMode="numeric"
                   min={10}
-                  max={100}
+                  max={maxPct}
                   step={1}
                   value={pctDraft ?? String(pct)}
                   disabled={!canEdit || hasDeposit}
@@ -595,7 +601,7 @@ export function PaymentCard({ app, event, invoices, canEdit }: { app: Applicatio
                   onBlur={() => savePct(pctDraft ?? String(pct))}
                 />
                 <div className="flex flex-wrap gap-1">
-                  {[30, 50, 100].map((v) => (
+                  {[30, 50, 100].filter((v) => v <= maxPct).map((v) => (
                     <Button key={v} size="xs" variant="ghost" disabled={!canEdit || hasDeposit} onClick={() => savePct(String(v))}>
                       {v} %
                     </Button>

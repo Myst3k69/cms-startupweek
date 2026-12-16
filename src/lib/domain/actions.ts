@@ -212,10 +212,19 @@ export function createInvoice(data: Omit<Invoice, "id" | "createdAt" | "updatedA
   return inv;
 }
 
-/** Part du 1er règlement d'une candidature : échéancier négocié, sinon acompte des CGV. */
-export function applicationDepositPercent(app: Pick<Application, "depositPercent"> | undefined): number {
+/** Plafond légal du 1er règlement quand le stagiaire paie lui-même (art. L.6353-6 du Code du travail). */
+const PERSONAL_FIRST_PAYMENT_CAP = 30;
+
+/** Plafond applicable au 1er règlement d'une candidature : 30 % si le stagiaire finance lui-même, sinon 100 %. */
+export function maxDepositPercent(app: Pick<Application, "funding"> | undefined): number {
+  return app?.funding === "personnel" ? PERSONAL_FIRST_PAYMENT_CAP : 100;
+}
+
+/** Part du 1er règlement d'une candidature : échéancier négocié, sinon acompte des CGV (plafonné si le stagiaire paie lui-même). */
+export function applicationDepositPercent(app: Pick<Application, "depositPercent" | "funding"> | undefined, defaultPercent: number = crm().settings.depositPercent): number {
   const own = app?.depositPercent;
-  return typeof own === "number" && own >= 10 && own <= 100 ? Math.round(own) : crm().settings.depositPercent;
+  const pct = typeof own === "number" && own >= 10 && own <= 100 ? Math.round(own) : defaultPercent;
+  return Math.min(pct, maxDepositPercent(app));
 }
 
 /** Facture d'acompte (CGV : 30 %, ou part négociée) ou de solde (le reste) pour une candidature. */
