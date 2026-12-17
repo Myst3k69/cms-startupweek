@@ -1,3 +1,8 @@
+  const common = [
+    "Pédagogie active par projet : chaque stagiaire construit son propre MVP tout au long de la session.",
+    "Alternance d'ateliers pratiques, de temps de construction accompagnée et de points individuels avec le formateur ou le coach, avec des feedbacks réguliers.",
+    "Outils no-code, de développement web et d'IA générative utilisés en conditions réelles ; scénarios de test ; démonstration finale du MVP.",
+  ];
 /** Dérivations communes aux documents de formation (pures). */
 import { defaultBalanceDueMs } from "@/lib/domain/schedule";
 import type { EventSession, ProgramSlot, Settings, Speaker, User } from "@/lib/domain/types";
@@ -92,7 +97,7 @@ export function methodsOf(ev: EventSession): string[] {
     "Alternance d'apports courts, d'ateliers pratiques et de mentorat individuel quotidien par des praticiens (no-code, IA, produit, business).",
     "Outils no-code et IA générative en conditions réelles ; tests auprès d'utilisateurs ; démonstration finale devant un jury.",
   ];
-  if (isRemote(ev)) return [...common, "Classes virtuelles live quotidiennes, espace de travail en ligne, supports et replays accessibles ; assistance technique et pédagogique par email et messagerie."];
+  if (isRemote(ev)) return [...common, "Sessions en direct quotidiennes en visioconférence, espace numérique privé pour les ressources, consignes, livrables et échanges ; assistance technique et pédagogique pendant toute la session."];
   if (ev.kind === "startup_week") return [...common, "Immersion en résidence (villa) : hébergement et repas sur place, espaces de travail équipés (wifi, écrans, paperboards)."];
   return [...common, "Salle équipée (vidéoprojection, wifi), supports numériques remis aux participants."];
 }
