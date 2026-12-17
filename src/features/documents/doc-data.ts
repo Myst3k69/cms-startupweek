@@ -50,7 +50,15 @@ export function programDays(ev: EventSession): ProgramDay[] {
 export function trainingDaysCount(ev: EventSession) {
   const n = programDays(ev).length;
   if (n) return n;
-  return Math.max(1, Math.round((Date.parse(ev.endAt) - Date.parse(ev.startAt)) / DAY) + 1);
+  const first = Math.floor(Date.parse(ev.startAt) / DAY);
+  const last = Math.floor(Date.parse(ev.endAt) / DAY);
+  let days = 0;
+  for (let d = first; d <= last; d++) {
+    // Formation à distance : le dimanche est une pause, il n'est pas compté comme jour de formation.
+    if (isRemote(ev) && new Date(d * DAY).getUTCDay() === 0) continue;
+    days++;
+  }
+  return Math.max(1, days);
 }
 
 /** « 09:30 » − 30 min → « 09:00 ». */
