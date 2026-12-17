@@ -13,6 +13,7 @@
 import type { CrmAdminClient } from "./supabase-admin";
 import { renderEmail, type EmailSender } from "./mailer";
 import { BOOKING_TEMPLATE_ID, renderBookingEmail } from "./email-booking-layout";
+import { SUIVI_TEMPLATE_ID, renderSuiviEmail } from "./email-suivi-layout";
 
 const AGREEMENT_REMINDER_TEMPLATE = "tpl_convention_relance";
 import { CONVENTION_CODE_LENGTH } from "./public-convention";
@@ -129,6 +130,10 @@ async function processOne(db: CrmAdminClient, send: EmailSender, msg: Row, categ
   // Email de préparation d'un entretien : mise en page à la charte (le texte reste la version brute).
   if (String(msg.template_id ?? "") === BOOKING_TEMPLATE_ID) {
     rendered.html = renderBookingEmail(subject, body, opts.baseUrl) ?? rendered.html;
+  }
+  // Email de suivi après entretien : mise en page à la charte (même principe, texte brut conservé).
+  if (String(msg.template_id ?? "") === SUIVI_TEMPLATE_ID) {
+    rendered.html = renderSuiviEmail(subject, body, opts.baseUrl) ?? rendered.html;
   }
   const result = await send({
     to,

@@ -1,0 +1,11 @@
+-- Suivi après entretien (quel qu'en soit le résultat : réalisé, no-show, injoignable) : explication du concept,
+-- page /decouvrir et Digital Starter Kit. Catégorie « candidature » (message lié à la candidature, hors emails
+-- marketing : pas de contrôle de consentement marketing). Texte repris du template « Nurturing — découvrir
+-- StartupWeek », avec l'URL de la page /decouvrir écrite en dur (le lien {{lien_document}} n'est résolu côté
+-- serveur que pour une facture, un devis ou une convention).
+insert into crm.email_templates (id, name, category, subject, body, variables, replaces_n8n) values
+  ('tpl_suivi_entretien', 'Entretien — suivi (concept + Digital Starter Kit)', 'candidature',
+   'StartupWeek : ce que c''est, et si c''est fait pour vous',
+   E'Bonjour {{prenom}},\n\nMerci de votre intérêt pour StartupWeek. Je préfère être clair sur ce que nous faisons, pour que vous puissiez juger si cela correspond à votre projet.\n\nStartupWeek, c''est une semaine intensive de 7 jours pour créer la première version de votre application. Vous partez d''une idée déjà claire et vous repartez avec une application en ligne que de vraies personnes peuvent essayer. Vous la construisez accompagné par des mentors, avec des outils d''intelligence artificielle qui s''utilisent sans savoir programmer. Ce n''est pas une semaine pour chercher une idée : c''est une semaine pour passer à l''action.\n\nJ''ai rédigé un court document qui explique ce que la semaine apporte, ce qu''elle coûte par rapport à une agence, mais aussi ses limites :\nhttps://www.startupweek.tech/decouvrir\n\nSi vous préférez d''abord comprendre les bases (ce qu''est une application, comment l''intelligence artificielle aide à la créer), le Digital Starter Kit est gratuit :\nhttps://www.startupweek.tech/digital-starter-kit\n\nAprès lecture, si vous voulez savoir si le format convient à votre projet, réservez un échange en visio avec moi :\nhttps://startupweek.fillout.com/t/i2N6oz67Kvus\n\nVous me présentez votre projet, vous posez vos questions, et je vous dis franchement si StartupWeek est adapté ou non.\n\nCordialement,\nAurélien Chiren\nFondateur de StartupWeek',
+   array['prenom']::text[], null)
+on conflict (id) do nothing;
