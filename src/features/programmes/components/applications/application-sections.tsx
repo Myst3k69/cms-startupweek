@@ -357,10 +357,11 @@ export function QualiopiChecklist({ app, event, canEdit }: { app: Application; e
       control: (
         <Switch
           checked={Boolean(app.convocationSentAt)}
-          disabled={!canEdit || (!app.convocationSentAt && app.status !== "inscrite" && app.status !== "acceptee")}
+          disabled={!canEdit || (!app.convocationSentAt && app.status !== "inscrite")}
           label="Convocation envoyée"
           onChange={(v) => {
             if (v) {
+              if (!window.confirm(`Envoyer la convocation par email à ${contact?.email ?? "le stagiaire"} ?`)) return;
               sendConvocation(app.id);
               toast({ title: "Convocation envoyée", description: "Email envoyé avec programme, horaires et accès — horodaté (indicateur 9)." });
             } else {
@@ -375,31 +376,52 @@ export function QualiopiChecklist({ app, event, canEdit }: { app: Application; e
         </Link>
       ),
     },
-    agreement: {
-      detail: app.agreementSignedAt
-        ? `Signée le ${date(app.agreementSignedAt)}`
-        : `${app.funding === "personnel" ? "Contrat de formation (particulier) à faire signer." : "Convention avec le financeur à faire signer."}${app.agreementSentAt ? ` Envoyée par email le ${dateTime(app.agreementSentAt)}.` : ""}`,
-      control: <Switch checked={Boolean(app.agreementSignedAt)} onChange={(v) => toggleDate("agreementSignedAt", "Convention signée", v)} disabled={!canEdit} label="Convention signée" />,
+    agreementSent: {
+      detail: app.agreementSentAt
+        ? `Envoyée par email le ${dateTime(app.agreementSentAt)}.`
+        : app.status === "inscrite" || app.status === "acceptee"
+          ? "Pas encore envoyée : l'interrupteur envoie le lien personnel par email."
+          : "À envoyer une fois la candidature acceptée.",
+      control: (
+        <Switch
+          checked={Boolean(app.agreementSentAt)}
+          disabled={!canEdit || Boolean(app.agreementSignedAt) || (!app.agreementSentAt && app.status !== "acceptee" && app.status !== "inscrite")}
+          label="Convention envoyée"
+          onChange={(v) => {
+            if (v) {
+              if (!window.confirm(`Envoyer ${app.funding === "personnel" ? "le contrat de formation" : "la convention"} par email à ${contact?.email ?? "le stagiaire"} ?`)) return;
+              if (sendConvention(app.id)) toast({ title: "Convention envoyée", description: "Email avec le lien personnel vers la convention." });
+            } else {
+              update("applications", app.id, { agreementSentAt: undefined }, { log: "Convention marquée comme non envoyée", kind: "document" });
+            }
+          }}
+        />
+      ),
       links: (
         <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
           <Link href={`/print/convention/${app.id}`} target="_blank" className="inline-flex items-center gap-1 text-accent-text hover:underline">
-            <Printer className="size-3" aria-hidden="true" /> Convention
+            <Printer className="size-3" aria-hidden="true" /> Aperçu
           </Link>
-          {canEdit && !app.agreementSignedAt ? (
+          {canEdit && app.agreementSentAt && !app.agreementSignedAt ? (
             <button
               type="button"
               className="inline-flex items-center gap-1 text-accent-text hover:underline"
               onClick={() => {
-                const resend = Boolean(app.agreementSentAt);
-                if (!window.confirm(`${resend ? "Renvoyer" : "Envoyer"} la convention par email à ${contact?.email ?? "le stagiaire"} ?`)) return;
-                if (sendConvention(app.id)) toast({ title: resend ? "Convention renvoyée" : "Convention envoyée", description: "Email avec le lien personnel vers la convention." });
+                if (!window.confirm(`Renvoyer la convention par email à ${contact?.email ?? "le stagiaire"} ?`)) return;
+                if (sendConvention(app.id)) toast({ title: "Convention renvoyée", description: "Email avec le lien personnel vers la convention." });
               }}
             >
-              <Mail className="size-3" aria-hidden="true" /> {app.agreementSentAt ? "Renvoyer par email" : "Envoyer par email"}
+              <Mail className="size-3" aria-hidden="true" /> Renvoyer par email
             </button>
           ) : null}
         </span>
       ),
+    },
+    agreement: {
+      detail: app.agreementSignedAt
+        ? `Signée le ${date(app.agreementSignedAt)}`
+        : `${app.funding === "personnel" ? "Contrat de formation (particulier)" : "Convention avec le financeur"} à faire signer et à renvoyer.`,
+      control: <Switch checked={Boolean(app.agreementSignedAt)} onChange={(v) => toggleDate("agreementSignedAt", "Convention signée", v)} disabled={!canEdit} label="Convention signée" />,
     },
     certificate: {
       detail: app.certificateIssuedAt ? `Délivré le ${date(app.certificateIssuedAt)}` : ended ? "Session terminée : certificat à délivrer." : "À délivrer à l'issue de la session.",

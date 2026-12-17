@@ -108,15 +108,16 @@ export function moveApplication(applicationId: ID, to: ApplicationStatus): MoveR
 
 /* ───────────── Checklist Qualiopi ───────────── */
 
-export type ChecklistKey = "needsAnalysis" | "positioning" | "prerequisites" | "accessibility" | "convocation" | "agreement" | "certificate";
+export type ChecklistKey = "needsAnalysis" | "positioning" | "prerequisites" | "accessibility" | "agreementSent" | "agreement" | "convocation" | "certificate";
 
 export const CHECKLIST: { key: ChecklistKey; label: string; indicator?: number; hint: string }[] = [
   { key: "needsAnalysis", label: "Analyse du besoin", indicator: 4, hint: "Entretien ou questionnaire d'analyse du besoin réalisé et tracé." },
   { key: "positioning", label: "Positionnement d'entrée", indicator: 8, hint: "Évaluation des acquis à l'entrée (note sur 10)." },
   { key: "prerequisites", label: "Prérequis validés", indicator: 8, hint: "Prérequis vérifiés avant l'entrée en formation." },
   { key: "accessibility", label: "Besoins d'aménagement / handicap", indicator: 26, hint: "Situation de handicap recueillie et aménagements définis avec la référente." },
-  { key: "convocation", label: "Convocation envoyée", indicator: 9, hint: "Programme, horaires, lieu, accès et règlement intérieur transmis." },
+  { key: "agreementSent", label: "Convention / contrat envoyé", hint: "Convention (financement tiers) ou contrat de formation envoyé au stagiaire pour signature." },
   { key: "agreement", label: "Convention / contrat signé", hint: "Convention (financement tiers) ou contrat de formation signé." },
+  { key: "convocation", label: "Convocation envoyée", indicator: 9, hint: "Programme, horaires, lieu, accès et règlement intérieur transmis." },
   { key: "certificate", label: "Certificat de réalisation", hint: "Délivré à l'issue de la formation (assiduité)." },
 ];
 
@@ -131,8 +132,9 @@ export function checklistStatus(app: Application): Record<ChecklistKey, boolean>
     positioning: typeof app.positioningScore === "number",
     prerequisites: app.prerequisitesOk,
     accessibility: accessibilityState(app) !== "a_traiter",
-    convocation: Boolean(app.convocationSentAt),
+    agreementSent: Boolean(app.agreementSentAt),
     agreement: Boolean(app.agreementSignedAt),
+    convocation: Boolean(app.convocationSentAt),
     certificate: Boolean(app.certificateIssuedAt),
   };
 }
