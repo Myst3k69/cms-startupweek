@@ -191,7 +191,7 @@ export function ConventionDoc({ applicationId }: { applicationId: ID }) {
           <p>
             Le prix de l'action de formation est fixé à <strong>{money(price.ttc, true)} TTC</strong> pour un stagiaire
             {price.vatRate ? ` (soit ${money(price.ht, true)} HT et ${money(price.vat, true)} de TVA à ${price.vatRate} %)` : " — TVA non applicable, article 261-4-4° a du CGI"}.
-            {includesLodging(ev) ? " Il comprend l'hébergement et les repas pendant la durée de la session." : ""}
+            {includesLodging(ev) ? " Il comprend l'hébergement et les repas pendant la durée de la session." : ""} Les abonnements aux outils d'IA et aux logiciels utilisés pendant la formation ne sont pas fournis et restent à la charge du stagiaire.
           </p>
           <p>
             Financement : {labelOf(FUNDING_SOURCES, app.funding)}
