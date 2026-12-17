@@ -2,9 +2,9 @@
 
 import * as React from "react";
 import { FileSignature } from "lucide-react";
-import { useActions, useCollection, useEntity, useNow, useSession, useSettings } from "@/lib/hooks";
+import { useCollection, useEntity, useNow, useSession, useSettings } from "@/lib/hooks";
 import { FUNDING_SOURCES, labelOf } from "@/lib/domain/constants";
-import { applicationDepositPercent } from "@/lib/domain/actions";
+import { applicationDepositPercent, setAgreementSigned } from "@/lib/domain/actions";
 import { WITHDRAWAL_DAYS, defaultDepositDueMs } from "@/lib/domain/schedule";
 import { contactName } from "@/lib/domain/selectors";
 import type { Application, Contact, EventSession, ID, Organization, Settings, User } from "@/lib/domain/types";
@@ -279,7 +279,6 @@ export function ConventionDoc({ applicationId }: { applicationId: ID }) {
   const settings = useSettings();
   const stripeConnected = settings.stripeConnected;
   const now = useNow();
-  const { update } = useActions();
   const { canEdit } = useSession();
   const toast = useToast();
 
@@ -324,7 +323,7 @@ export function ConventionDoc({ applicationId }: { applicationId: ID }) {
                 size="sm"
                 variant="secondary"
                 onClick={() => {
-                  update("applications", app.id, { agreementSignedAt: new Date().toISOString() }, { log: `${title} signé(e) (${ref})`, kind: "document" });
+                  setAgreementSigned(app.id, true, `${title} signé(e) (${ref})`);
                   toast({ title: "Convention marquée comme signée" });
                 }}
               >
