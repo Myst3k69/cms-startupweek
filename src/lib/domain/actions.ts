@@ -447,10 +447,10 @@ export function sendConvention(applicationId: ID) {
   sendEmail({
     to: contact.email,
     template: tpl,
-    subject: tpl ? undefined : "Votre contrat de formation — {{session}}",
+    subject: tpl ? undefined : "Votre contrat de formation",
     body: tpl
       ? undefined
-      : "Bonjour {{prenom}},\n\nSuite à votre inscription à la formation {{session}} (du {{date_debut}} au {{date_fin}}), voici votre contrat de formation : {{lien_document}}\n\nMerci de le lire, de l'enregistrer en PDF ou de l'imprimer (bouton « Imprimer / PDF » en haut de la page), d'y indiquer votre adresse, de le dater et de le signer en faisant précéder votre signature de la mention manuscrite « Lu et approuvé », puis de nous le renvoyer en réponse à cet email (scan ou photo lisible).\n\nUne question avant de signer ? Répondez simplement à cet email.\n\nBien cordialement,\nL'équipe StartupWeek",
+      : "Bonjour {{prenom}},\n\nSuite à votre inscription à la formation {{session}} (du {{date_debut}} au {{date_fin}}), voici votre contrat de formation à lire et à signer.\n\nConsulter mon contrat : {{lien_document}}\n\nMerci de l'enregistrer en PDF ou de l'imprimer (bouton « Imprimer / PDF » en haut de la page), d'y indiquer votre adresse, de le dater et de le signer en faisant précéder votre signature de la mention manuscrite « Lu et approuvé », puis de nous le renvoyer en réponse à cet email (scan ou photo lisible).\n\nUne question avant de signer ? Répondez simplement à cet email.\n\nBien cordialement,\nL'équipe StartupWeek",
     vars: { prenom: contact.firstName, session: ev.name, date_debut: date(ev.startAt, "d MMMM yyyy"), date_fin: date(ev.endAt, "d MMMM yyyy"), code_session: ev.code },
     related: { entity: "applications", id: app.id },
   });
