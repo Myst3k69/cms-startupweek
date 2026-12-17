@@ -3,6 +3,7 @@
 Le back-office de **StartupWeek** (bootcamp MVP 7 jours) : CRM, demandes entrantes, pipeline, relances, candidatures, sessions & émargement, projets des candidats, intervenants, **Qualiopi**, **facturation (acompte / solde, Stripe ; banque et comptabilité dans Indy)**, ressources, contenus du site, **StartupWeek Academy (e-learning)**, **marketing (campagnes Meta / LinkedIn, A/B tests, promotion des sessions)**, analytics et automatisations — pour remplacer Airtable + les workflows n8n.
 
 ➡️ Pourquoi et comment : **[docs/PROPOSITION.md](docs/PROPOSITION.md)** (analyse de l'existant, bénéfices, limites, plan de mise en production).
+➡️ Procédure d'usage : **[docs/PROCEDURE-CANDIDATURE.md](docs/PROCEDURE-CANDIDATURE.md)** (de la candidature à l'inscription : acceptation, contrat, acompte, convocation).
 ➡️ E-learning : **[docs/ACADEMY.md](docs/ACADEMY.md)** (création des formations, accès des candidats, API pour « Mon espace » du site, vente Stripe, formation type de 50 h).
 
 ## Démarrer
@@ -76,7 +77,7 @@ src/
   lib/data/              seed de démo, référentiel Qualiopi, synchro Supabase
   lib/server/            sécurité (HMAC, rate-limit, signature Stripe), intake, client admin
 supabase/migrations/     schéma `crm`, RLS par rôle, fonctions & triggers, référentiel Qualiopi
-docs/                    PROPOSITION, CONVENTIONS, SUPABASE
+docs/                    PROPOSITION, CONVENTIONS, SUPABASE, PROCEDURE-CANDIDATURE
 ```
 
 - **Données** : `src/lib/domain/types.ts` est le contrat unique, traduit 1-pour-1 en SQL (camelCase ↔ snake_case).
