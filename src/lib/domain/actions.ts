@@ -384,12 +384,13 @@ export function changeApplicationStatus(applicationId: ID, status: ApplicationSt
   const related = { entity: "applications" as const, id: app.id };
 
   if (status === "acceptee") {
-    const inv = createApplicationInvoice(app.id, "acompte");
+    // Pas de facture ni de demande d'acompte ici : le règlement n'est exigible qu'après la signature du contrat
+    // et l'expiration du délai de rétractation (art. L.6353-5 et L.6353-6). La facture d'acompte se crée à la main
+    // depuis la carte Paiement de la candidature.
     if (contact) {
       const tpl = findTemplate("candidature", ev?.mode === "distanciel" ? "distanciel" : "présentiel") ?? findTemplate("candidature", "accept");
-      sendEmail({ to: contact.email, template: tpl, vars: { ...vars, lien_paiement: paymentText(inv) }, related });
+      sendEmail({ to: contact.email, template: tpl, vars, related });
     }
-    createTask({ title: `Vérifier le paiement de l'acompte — ${contactName(contact)}`, kind: "paiement", dueInDays: 5, related, automated: true });
   }
   if (status === "inscrite") {
     if (contact) s.update("contacts", contact.id, { lifecycle: "participant" });

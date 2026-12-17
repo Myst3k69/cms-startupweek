@@ -176,8 +176,8 @@ export const EMAIL_TEMPLATES: TemplateDef[] = [
       "Bonjour {{prenom}},\n\n" +
       "Excellente nouvelle : votre candidature pour la session {{session}} ({{code_session}}) est acceptée. Félicitations !\n\n" +
       "Dates : du {{date_debut}} au {{date_fin}}\nLieu : {{lieu}}\n\n" +
-      "Pour confirmer votre place, merci de régler l'acompte de {{montant_acompte}} : {{lien_paiement}}\n\n" +
-      "Le solde sera à régler avant le début de la session, conformément à nos conditions générales de vente. Les informations pratiques (adresse exacte, horaires, matériel) vous seront envoyées avec votre convocation.\n\n" +
+      "Prochaine étape : vous allez recevoir votre contrat de formation, à lire et à signer pour confirmer votre inscription. Aucun paiement n'est demandé à ce stade.\n\n" +
+      "Le règlement se fera selon les modalités prévues au contrat. Les informations pratiques (adresse exacte, horaires, matériel) vous seront envoyées avec votre convocation.\n\n" +
       "Bienvenue dans l'aventure,\nL'équipe StartupWeek",
   },
   {
@@ -189,8 +189,8 @@ export const EMAIL_TEMPLATES: TemplateDef[] = [
       "Bonjour {{prenom}},\n\n" +
       "Excellente nouvelle : votre candidature pour la session en ligne {{session}} ({{code_session}}) est acceptée. Félicitations !\n\n" +
       "Dates : du {{date_debut}} au {{date_fin}}\nFormat : en ligne (distanciel)\n\n" +
-      "Pour confirmer votre place, merci de régler l'acompte de {{montant_acompte}} : {{lien_paiement}}\n\n" +
-      "Le solde sera à régler avant le début de la session, conformément à nos conditions générales de vente. Toutes les informations pour préparer votre session vous seront envoyées avec votre convocation.\n\n" +
+      "Prochaine étape : vous allez recevoir votre contrat de formation, à lire et à signer pour confirmer votre inscription. Aucun paiement n'est demandé à ce stade.\n\n" +
+      "Le règlement se fera selon les modalités prévues au contrat. Toutes les informations pour préparer votre session vous seront envoyées avec votre convocation.\n\n" +
       "Bienvenue dans l'aventure,\nL'équipe StartupWeek",
   },
   {
