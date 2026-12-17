@@ -104,3 +104,13 @@ export function fullName(p: { firstName?: string; lastName?: string } | undefine
   if (!p) return "—";
   return [p.firstName, p.lastName].filter(Boolean).join(" ") || "—";
 }
+
+/** Numéro français lisible : « +33 7 71 80 02 78 ». Les autres formats sont renvoyés tels quels (espaces nettoyés). */
+export function phone(raw: string | undefined | null): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  const digits = trimmed.replace(/[^\d+]/g, "");
+  const national = /^\+33\d{9}$/.test(digits) ? digits.slice(3) : /^0033\d{9}$/.test(digits) ? digits.slice(4) : /^0\d{9}$/.test(digits) ? digits.slice(1) : null;
+  if (!national) return trimmed.replace(/\s+/g, " ");
+  return `+33 ${national[0]} ${national.slice(1).replace(/(\d{2})(?=\d)/g, "$1 ").trim()}`;
+}

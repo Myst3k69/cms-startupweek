@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
 import { fromRow, pick } from "@/lib/server/rows";
 import { PublicDocument, type PublicDocumentData } from "@/features/billing/components/public-document";
-import type { Contact, Deal, EventSession, Invoice, Organization, Quote, Settings } from "@/lib/domain/types";
+import { PublicConvention } from "@/features/documents/components/PublicConvention";
+import type { ConventionData } from "@/features/documents/components/ConventionDoc";
+import type { Application, Contact, Deal, EventSession, Invoice, Organization, Quote, Settings, User } from "@/lib/domain/types";
 
 /**
- * Facture ou devis envoyé par email ({{lien_document}}) : lien personnel par jeton non
+ * Facture, devis ou convention envoyé par email ({{lien_document}}) : lien personnel par jeton non
  * devinable (64 caractères hexadécimaux), sans compte. Les brouillons ne sont jamais
  * servis ; seules les données imprimées sur le document sont transmises à la page.
  */
@@ -18,6 +20,29 @@ type Row = Record<string, unknown>;
 const CONTACT_KEYS = ["id", "firstName", "lastName", "email", "phone", "city", "country"] as const;
 const ORG_KEYS = ["id", "name", "address", "city", "country", "siret", "vatNumber", "billingEmail"] as const;
 const EVENT_KEYS = ["id", "name", "code", "startAt", "endAt", "mode", "city", "isTraining", "durationHours"] as const;
+// Convention : uniquement ce qui est imprimé sur le document (ni budget, ni logistique interne).
+const CONVENTION_CONTACT_KEYS = [...CONTACT_KEYS, "jobTitle", "orgId"] as const;
+const CONVENTION_EVENT_KEYS = [
+  ...EVENT_KEYS,
+  "kind",
+  "format",
+  "region",
+  "venue",
+  "registrationDeadline",
+  "capacity",
+  "minCapacity",
+  "priceCents",
+  "description",
+  "highlights",
+  "objectives",
+  "prerequisites",
+  "evaluationMethods",
+  "accessibility",
+  "program",
+  "orgId",
+] as const;
+const CONVENTION_APPLICATION_KEYS = ["id", "number", "eventId", "contactId", "status", "funding", "funderName", "amountDueCents", "depositPercent", "depositDueAt", "balanceDueAt", "agreementSignedAt"] as const;
+const CONVENTION_USER_KEYS = ["id", "name", "email", "role", "title", "active"] as const;
 
 async function one<T>(table: string, id: string | undefined): Promise<T | undefined> {
   const db = getSupabaseAdmin();
@@ -81,10 +106,45 @@ async function load(token: string): Promise<PublicDocumentData | null> {
   return null;
 }
 
+/** Convention / contrat : servi seulement une fois envoyé au stagiaire depuis le back-office. */
+async function loadConvention(token: string): Promise<ConventionData | null> {
+  const db = getSupabaseAdmin();
+  if (!db) return null;
+  const { data: appRow } = await db.from("applications").select("*").eq("public_token", token).maybeSingle();
+  if (!appRow) return null;
+  const app = fromRow<Application>(appRow as Row);
+  if (!app.agreementSentAt) return null;
+  const { data: settingsRow } = await db.from("settings").select("*").limit(1).maybeSingle();
+  if (!settingsRow) return null;
+  const settings = fromRow<Settings>(settingsRow as Row);
+  const contact = await one<Contact>("contacts", app.contactId);
+  const [org, ev, membersRes] = await Promise.all([
+    one<Organization>("organizations", contact?.orgId),
+    one<EventSession>("sessions", app.eventId),
+    db.from("team_members").select("id, name, email, role, title, active"),
+  ]);
+  if (!ev) return null;
+  const users = ((membersRes.data ?? []) as Row[])
+    .map((r) => fromRow<User>(r))
+    .filter((u) => u.role === "admin" || u.id === settings.disabilityLeadId)
+    .map((u) => pick(u, CONVENTION_USER_KEYS) as User);
+  return {
+    app: pick(app, CONVENTION_APPLICATION_KEYS) as Application,
+    contact: pick(contact, CONVENTION_CONTACT_KEYS) as Contact | undefined,
+    org: pick(org, ORG_KEYS) as Organization | undefined,
+    ev: pick(ev, CONVENTION_EVENT_KEYS) as EventSession,
+    users,
+    settings: pick(settings, ["legalName", "brand", "siret", "nda", "address", "email", "phone", "website", "iban", "vatExempt", "stripeConnected", "disabilityLeadId", "complaintAckHours", "depositPercent", "balanceDaysBefore"] as const) as Settings,
+    now: Date.now(),
+  };
+}
+
 export default async function PublicDocumentPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   if (!/^[a-f0-9]{64}$/.test(token)) notFound();
   const data = await load(token);
-  if (!data) notFound();
-  return <PublicDocument data={data} />;
+  if (data) return <PublicDocument data={data} />;
+  const convention = await loadConvention(token);
+  if (!convention) notFound();
+  return <PublicConvention data={convention} />;
 }

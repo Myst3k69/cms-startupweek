@@ -8,7 +8,7 @@
 import * as React from "react";
 import Image from "next/image";
 import type { LineItem, Settings } from "@/lib/domain/types";
-import { lineTotal, money, totals } from "@/lib/format";
+import { lineTotal, money, phone, totals } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { legalIdentity, vatBreakdown } from "../../lib";
 
@@ -78,7 +78,7 @@ export function DocumentSheet({ model, settings, className }: { model: DocModel;
           </p>
           {id.vatNumber ? <p className="text-muted-foreground">N° TVA intracommunautaire : {id.vatNumber}</p> : null}
           <p className="text-muted-foreground">
-            {settings.email} · {settings.phone}
+            {settings.email} · {phone(settings.phone)}
           </p>
         </div>
         <div className="shrink-0 sm:text-right print:text-right">

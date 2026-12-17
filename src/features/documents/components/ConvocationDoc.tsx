@@ -7,7 +7,7 @@ import { sendConvocation } from "@/lib/domain/actions";
 import { APPLICATION_STATUSES, labelOf } from "@/lib/domain/constants";
 import { contactName } from "@/lib/domain/selectors";
 import type { ID } from "@/lib/domain/types";
-import { date, dateRange, dateTime } from "@/lib/format";
+import { date, dateRange, dateTime, phone } from "@/lib/format";
 import { Button, useToast } from "@/components/ui";
 import { DocFooter, DocHeader, DocNotFound, DocSection, Facts, PrintPage, ScreenNotes, SignatureBlock } from "./print-kit";
 import { docRef, hoursLabel, includesLodging, isRemote, minusMinutes, modeLabel, placeOf, programDays, speakerName, trainingDaysCount } from "../doc-data";
@@ -65,7 +65,7 @@ export function ConvocationDoc({ applicationId }: { applicationId: ID }) {
           <div className="w-full max-w-[85mm] rounded-md border border-border p-3 text-foreground">
             <p className="font-semibold">{contactName(contact)}</p>
             {contact?.email ? <p>{contact.email}</p> : null}
-            {contact?.phone ? <p>{contact.phone}</p> : null}
+            {contact?.phone ? <p>{phone(contact.phone)}</p> : null}
             {contact?.city ? <p>{contact.city}</p> : null}
           </div>
         </div>
@@ -97,7 +97,7 @@ export function ConvocationDoc({ applicationId }: { applicationId: ID }) {
               { label: remote ? "Accès" : "Lieu", value: placeOf(ev) },
               { label: "Modalité", value: modeLabel(ev) },
               ...(team.length ? [{ label: "Équipe pédagogique", value: team.slice(0, 6).map((s) => speakerName(s)).join(", ") + (team.length > 6 ? "…" : "") }] : []),
-              { label: "Contact organisation", value: `${settings.email} · ${settings.phone}${quality ? ` — ${quality.name}, ${quality.title}` : ""}` },
+              { label: "Contact organisation", value: `${settings.email} · ${phone(settings.phone)}${quality ? ` — ${quality.name}, ${quality.title}` : ""}` },
             ]}
           />
         </DocSection>

@@ -555,6 +555,10 @@ export interface Application extends BaseEntity {
   balanceDueAt?: ISODate; // échéance du solde
   idempotencyKey?: string; // Lead ID du tunnel
   utm?: Utm;
+  /** Jeton du lien public vers la convention (/documents/<jeton>), attribué par la base. */
+  publicToken?: string;
+  /** Dernier envoi de la convention par email. */
+  agreementSentAt?: ISODate;
 }
 
 export interface ProjectMilestone {

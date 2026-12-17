@@ -4,7 +4,7 @@ import * as React from "react";
 import { useCollection, useEntity, useLookup, useNow, useSettings } from "@/lib/hooks";
 import { SPEAKER_KINDS, labelOf } from "@/lib/domain/constants";
 import type { ID } from "@/lib/domain/types";
-import { date, dateRange, money } from "@/lib/format";
+import { date, dateRange, money, phone } from "@/lib/format";
 import { DocFooter, DocHeader, DocNotFound, DocSection, Facts, PrintPage, ScreenNotes } from "./print-kit";
 import { audienceOf, hoursLabel, includesLodging, methodsOf, modeLabel, placeOf, priceParts, programDays, speakerName, trainingDaysCount } from "../doc-data";
 import { fmt1, fmtPct, resultIndicators } from "@/features/qualiopi/metrics";
@@ -126,7 +126,7 @@ export function ProgrammeDoc({ eventId }: { eventId: ID }) {
 
         <DocSection title="Contacts">
           <p>
-            Inscriptions et informations : {settings.email} · {settings.phone}
+            Inscriptions et informations : {settings.email} · {phone(settings.phone)}
             {quality ? ` — Référent pédagogique et qualité : ${quality.name}` : ""}.
           </p>
         </DocSection>

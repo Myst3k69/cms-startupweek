@@ -44,7 +44,7 @@ async function logActivity(db: CrmAdminClient, kind: "email" | "systeme", relate
 }
 
 async function resolveDocumentLink(db: CrmAdminClient, related: EntityRef | undefined, baseUrl: string): Promise<string | undefined> {
-  if (!related || (related.entity !== "invoices" && related.entity !== "quotes")) return undefined;
+  if (!related || (related.entity !== "invoices" && related.entity !== "quotes" && related.entity !== "applications")) return undefined;
   const { data } = await db.from(related.entity).select("public_token").eq("id", related.id).maybeSingle();
   const token = (data as Row | null)?.public_token;
   return typeof token === "string" && token ? `${baseUrl}/documents/${token}` : undefined;
