@@ -583,7 +583,7 @@ export function PaymentCard({ app, event, invoices, canEdit }: { app: Applicatio
             })}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">Aucune facture. La facture d'acompte est créée automatiquement au passage en « Acceptée ».</p>
+          <p className="text-sm text-muted-foreground">Aucune facture. Créez la facture d'acompte une fois le contrat signé et le délai de rétractation écoulé.</p>
         )}
 
         {canEdit && accepted && (!hasDeposit || !hasBalance) ? (
