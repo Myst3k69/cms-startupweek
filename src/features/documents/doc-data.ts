@@ -1,4 +1,5 @@
 /** Dérivations communes aux documents de formation (pures). */
+import { defaultBalanceDueMs } from "@/lib/domain/schedule";
 import type { EventSession, ProgramSlot, Settings, Speaker, User } from "@/lib/domain/types";
 import { EVENT_MODES, labelOf } from "@/lib/domain/constants";
 
@@ -99,8 +100,11 @@ export function priceParts(priceTtcCents: number, settings: Settings, depositPer
   return { ttc: priceTtcCents, ht, vat: priceTtcCents - ht, vatRate, deposit, balance: priceTtcCents - deposit };
 }
 
-export function balanceDueDate(ev: EventSession, settings: Settings) {
-  return new Date(Date.parse(ev.startAt) - settings.balanceDaysBefore * DAY).toISOString();
+/** Échéance par défaut du solde (J-N, ou milieu de session pour un particulier), jamais avant le lendemain de `notBefore`. */
+export function balanceDueDate(ev: EventSession, settings: Settings, opts: { personal?: boolean; notBefore?: string } = {}) {
+  return new Date(
+    defaultBalanceDueMs(ev, { personal: Boolean(opts.personal), balanceDaysBefore: settings.balanceDaysBefore, notBeforeMs: opts.notBefore ? Date.parse(opts.notBefore) : undefined }),
+  ).toISOString();
 }
 
 export function speakerName(s?: Pick<Speaker, "firstName" | "lastName">) {

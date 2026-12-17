@@ -5,6 +5,7 @@ import { FileSignature } from "lucide-react";
 import { useActions, useCollection, useEntity, useNow, useSession, useSettings } from "@/lib/hooks";
 import { FUNDING_SOURCES, labelOf } from "@/lib/domain/constants";
 import { applicationDepositPercent } from "@/lib/domain/actions";
+import { WITHDRAWAL_DAYS, defaultDepositDueMs } from "@/lib/domain/schedule";
 import { contactName } from "@/lib/domain/selectors";
 import type { ID } from "@/lib/domain/types";
 import { date, dateRange, money } from "@/lib/format";
@@ -35,6 +36,7 @@ export function ConventionDoc({ applicationId }: { applicationId: ID }) {
   const ev = useEntity("events", app?.eventId);
   const users = useCollection("users");
   const settings = useSettings();
+  const stripeConnected = settings.stripeConnected;
   const now = useNow();
   const { update } = useActions();
   const { canEdit } = useSession();
@@ -52,7 +54,9 @@ export function ConventionDoc({ applicationId }: { applicationId: ID }) {
   const days = programDays(ev);
   const party = company ? "du client" : "du stagiaire";
   const ref = docRef("CF", ev.startAt, app.number);
-  const balanceDate = app.balanceDueAt ?? balanceDueDate(ev, settings);
+  const personal = app.funding === "personnel";
+  const depositDueIso = app.depositDueAt ?? (personal ? new Date(defaultDepositDueMs(app, now)).toISOString() : undefined);
+  const balanceDate = app.balanceDueAt ?? balanceDueDate(ev, settings, { personal, notBefore: depositDueIso });
 
   const notes: React.ReactNode[] = [];
   if (/compl[ée]ter/i.test(settings.nda)) notes.push("Numéro de déclaration d'activité (NDA) non renseigné : à compléter dans les paramètres avant tout envoi.");
@@ -62,6 +66,20 @@ export function ConventionDoc({ applicationId }: { applicationId: ID }) {
     );
   if (app.funding === "opco" || app.funding === "france_travail" || app.funding === "region") notes.push(`Financement ${labelOf(FUNDING_SOURCES, app.funding)}${app.funderName ? ` (${app.funderName})` : ""} : joindre l'accord de prise en charge et vérifier la subrogation de paiement.`);
   if (!contact) notes.push("Contact du stagiaire introuvable.");
+  if (!settings.siret.trim() || !settings.address.trim()) notes.push("Coordonnées de l'organisme incomplètes (SIRET, adresse) : à compléter dans les paramètres.");
+  if (!settings.iban.trim()) notes.push("IBAN de l'organisme non renseigné : à compléter dans les paramètres avant de proposer le paiement par virement.");
+  if (!settings.disabilityLeadId) notes.push("Référent handicap non désigné (article 8) : à renseigner dans les paramètres.");
+  if (ev.durationHours <= 0) notes.push("Durée de l'action non renseignée (0 h) : à compléter dans la fiche de la session.");
+  if (ev.minCapacity <= 0) notes.push("Effectif minimum de la session non renseigné (0) : à compléter dans la fiche de la session.");
+  if (!ev.objectives.length) notes.push("Objectifs opérationnels vides : à compléter dans la fiche de la session.");
+  if (!ev.evaluationMethods.trim()) notes.push("Modalités d'évaluation vides : à compléter dans la fiche de la session.");
+  if (!company && !contact?.city) notes.push("Adresse du stagiaire non renseignée : à compléter dans sa fiche contact ou à la main sur le contrat.");
+  if (!company && !stripeConnected) notes.push("Paiement par carte non proposé dans le contrat : Stripe n'est pas connecté.");
+  if (personal && !app.agreementSignedAt && !app.depositDueAt) notes.push(`Contrat non signé : l'échéance du 1er règlement (${date(depositDueIso as string)}) est calculée depuis aujourd'hui, elle se recalculera à partir de la signature (+${WITHDRAWAL_DAYS + 1} jours).`);
+  if (depositDueIso && Date.parse(depositDueIso) < now) notes.push(`L'échéance du 1er règlement (${date(depositDueIso)}) est dans le passé.`);
+  if (Date.parse(balanceDate) < now) notes.push(`L'échéance du solde (${date(balanceDate)}) est dans le passé.`);
+  if (depositDueIso && Date.parse(balanceDate) <= Date.parse(depositDueIso)) notes.push("L'échéance du solde doit être postérieure à celle du 1er règlement.");
+  notes.push("Modèle généré par StartupWeek OS : à faire valider juridiquement avant usage (cette mention ne figure pas sur le document imprimé).");
 
   return (
     <>
@@ -204,8 +222,9 @@ export function ConventionDoc({ applicationId }: { applicationId: ID }) {
                 <tr className="border-b border-border">
                   <td className="py-1.5 pr-2">Solde ({100 - depositPct} %)</td>
                   <td className="py-1.5 pr-2">
-                    Au plus tard le {date(balanceDate, "d MMMM yyyy")}
-                    {app.balanceDueAt ? "" : ` (J-${settings.balanceDaysBefore})`}
+                    {personal ? "Au fur et à mesure du déroulement de la formation, au plus tard le " : "Au plus tard le "}
+                    {date(balanceDate, "d MMMM yyyy")}
+                    {app.balanceDueAt || personal ? "" : ` (J-${settings.balanceDaysBefore})`}
                   </td>
                   <td className="tabular py-1.5 text-right">{money(price.balance, true)}</td>
                 </tr>
@@ -218,7 +237,9 @@ export function ConventionDoc({ applicationId }: { applicationId: ID }) {
               </tr>
             </tbody>
           </table>
-          <p>Règlement par carte bancaire (lien de paiement sécurisé) ou par virement bancaire (IBAN : {settings.iban}), en rappelant la référence {ref}.</p>
+          <p>
+            Règlement {stripeConnected ? "par carte bancaire (lien de paiement sécurisé) ou " : ""}par virement bancaire{settings.iban.trim() ? ` (IBAN : ${settings.iban})` : ""}, en rappelant la référence {ref}.
+          </p>
           {company ? <p className="text-xs text-muted-foreground">{settings.latePenaltyText}</p> : null}
         </Article>
 
@@ -282,7 +303,7 @@ export function ConventionDoc({ applicationId }: { applicationId: ID }) {
               : { label: "Le stagiaire", name: contactName(contact), mention: "Signature précédée de la mention manuscrite « Lu et approuvé »" },
           ]}
         />
-        <DocFooter note={`Réf. ${ref} · ${ev.code} · candidature #${app.number}`} />
+        <DocFooter note={`Réf. ${ref} · ${ev.code} · candidature #${app.number}`} validationNotice={false} />
       </PrintPage>
     </>
   );

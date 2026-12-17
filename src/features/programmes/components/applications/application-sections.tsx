@@ -609,10 +609,10 @@ export function PaymentCard({ app, event, invoices, canEdit }: { app: Applicatio
                 </div>
               </div>
             </FormField>
-            <FormField label="Échéance du 1er règlement" htmlFor={`dep-due-${app.id}`} hint="Vide : 7 jours après l'acceptation">
+            <FormField label="Échéance du 1er règlement" htmlFor={`dep-due-${app.id}`} hint={app.funding === "personnel" ? "Vide : 15 jours après la signature du contrat" : "Vide : 7 jours après l'acceptation"}>
               <Input id={`dep-due-${app.id}`} type="date" value={dayValue(app.depositDueAt)} disabled={!canEdit || hasDeposit} onChange={(e) => saveDay("depositDueAt", e.target.value, "1er règlement au")} />
             </FormField>
-            <FormField label="Échéance du solde" htmlFor={`bal-due-${app.id}`} hint="Vide : J-30 avant la session">
+            <FormField label="Échéance du solde" htmlFor={`bal-due-${app.id}`} hint={app.funding === "personnel" ? "Vide : milieu de session (solde échelonné)" : "Vide : J-30 avant la session"}>
               <Input id={`bal-due-${app.id}`} type="date" value={dayValue(app.balanceDueAt)} disabled={!canEdit || hasBalance} onChange={(e) => saveDay("balanceDueAt", e.target.value, "solde au")} />
             </FormField>
           </div>

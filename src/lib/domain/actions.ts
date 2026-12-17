@@ -37,6 +37,7 @@ import { labelOf, APPLICATION_STATUSES } from "./constants";
 import { normalizeEmail, uid } from "@/lib/utils";
 import { fillEmailTemplate } from "@/lib/email-template";
 import { remoteSync } from "@/lib/data/sync";
+import { defaultBalanceDueMs, defaultDepositDueMs } from "./schedule";
 
 const DAY = 86_400_000;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -244,13 +245,16 @@ export function createApplicationInvoice(applicationId: ID, kind: Extract<Invoic
   const deposit = Math.round((base * depositPct) / 100);
   const ttc = kind === "acompte" ? deposit : base - deposit; // le solde absorbe l'éventuel centime d'arrondi
   const now = nowMs();
-  const depositDue = app.depositDueAt ? Date.parse(app.depositDueAt) : now + 7 * DAY;
+  const depositDue = app.depositDueAt ? Date.parse(app.depositDueAt) : defaultDepositDueMs(app, now);
   const due =
     kind === "acompte"
       ? depositDue
       : app.balanceDueAt
         ? Date.parse(app.balanceDueAt)
-        : Math.max(now + 7 * DAY, new Date(ev.startAt).getTime() - s.settings.balanceDaysBefore * DAY, depositDue + DAY);
+        : Math.max(
+            now + 7 * DAY,
+            defaultBalanceDueMs(ev, { personal: app.funding === "personnel", balanceDaysBefore: s.settings.balanceDaysBefore, notBeforeMs: depositDue }),
+          );
   const stripe = s.settings.stripeConnected;
   const inv = createInvoice({
     kind,
