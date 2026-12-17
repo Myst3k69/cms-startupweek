@@ -174,7 +174,7 @@ export interface SignatureParty {
   name?: string;
   role?: string;
   mention?: string; // « Signature précédée de la mention « Lu et approuvé » »
-  stamp?: boolean; // cachet
+  stamp?: boolean; // conservé pour compatibilité, n'affiche plus de mention
 }
 
 export function SignatureBlock({ parties, place = "Paris", signedAt, className }: { parties: SignatureParty[]; place?: string; signedAt?: string; className?: string }) {
@@ -186,13 +186,14 @@ export function SignatureBlock({ parties, place = "Paris", signedAt, className }
       </p>
       <div className={cn("grid gap-4", parties.length > 1 ? "sm:grid-cols-2 print:grid-cols-2" : "sm:max-w-[50%] sm:ml-auto print:ml-auto print:max-w-[50%]")}>
         {parties.map((p) => (
-          <div key={p.label} className="rounded-md border border-border-strong p-3">
+          <div key={p.label} className="flex flex-col rounded-md border border-border-strong p-3">
             <p className="text-[11.5px] font-semibold text-foreground print:text-[9pt]">{p.label}</p>
             {p.name ? <p className="text-foreground">{p.name}</p> : <p className="text-muted-foreground">Nom : ……………………………</p>}
             {p.role ? <p className="text-xs text-muted-foreground">{p.role}</p> : null}
             {p.mention ? <p className="mt-1 text-[10.5px] italic text-muted-foreground print:text-[8pt]">{p.mention}</p> : null}
-            <div className="mt-2 h-20 rounded border border-dashed border-border-strong print:h-[22mm]" aria-label="Zone de signature" />
-            {p.stamp ? <p className="mt-1 text-[10px] text-faint">Cachet de l'organisation</p> : null}
+            <div className="mt-auto pt-2">
+              <div className="h-20 rounded border border-dashed border-border-strong print:h-[22mm]" aria-label="Zone de signature" />
+            </div>
           </div>
         ))}
       </div>
