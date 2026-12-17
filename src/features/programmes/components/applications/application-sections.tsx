@@ -37,7 +37,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { useCrm } from "@/lib/store";
-import { applicationDepositPercent, createApplicationInvoice, maxDepositPercent, sendConvention, sendConvocation, sendInvoiceReminder } from "@/lib/domain/actions";
+import { applicationDepositPercent, createApplicationInvoice, maxDepositPercent, sendConvention, sendConvocation, sendInvoiceReminder, setAgreementSigned, WITHDRAWAL_DAYS } from "@/lib/domain/actions";
 import { FUNDING_SOURCES, INVOICE_KINDS, INVOICE_STATUSES, LIFECYCLES, PROJECT_STAGES, labelOf } from "@/lib/domain/constants";
 import { contactName, effectiveInvoiceStatus, invoiceBalance, invoiceTotal } from "@/lib/domain/selectors";
 import type { Application, Contact, EventSession, FundingSource, Invoice, Project } from "@/lib/domain/types";
@@ -46,6 +46,7 @@ import { useActions, useCollection, useEntity, useLookup, useNow, useSession } f
 import { cn } from "@/lib/utils";
 import { Chips, LeadStageStepper } from "../bits";
 import { ENTREPRENEURIAL_XP, INTENTS, PROJECT_HEALTH, TECHNICAL_XP, budgetLabel } from "../../lib/labels";
+import { sendDepositRequest } from "@/features/billing/actions";
 import { CHECKLIST, accessibilityState, checklistProgress, checklistStatus, stampFromLog, type ChecklistKey } from "../../lib/applications";
 import { ProjectFormModal } from "../projects/project-form-modal";
 
@@ -301,6 +302,7 @@ export function QualiopiChecklist({ app, event, canEdit }: { app: Application; e
   };
 
   const toggleDate = (field: "agreementSignedAt" | "certificateIssuedAt", label: string, v: boolean) => {
+    if (field === "agreementSignedAt") return setAgreementSigned(app.id, v, `${label} ${v ? "enregistré(e)" : "annulé(e)"}`);
     update("applications", app.id, { [field]: v ? new Date().toISOString() : undefined } as Partial<Application>, { log: `${label} ${v ? "enregistré(e)" : "annulé(e)"}`, kind: "document" });
   };
 
@@ -501,6 +503,7 @@ export function PaymentCard({ app, event, invoices, canEdit }: { app: Applicatio
   const now = useNow();
   const { update } = useActions();
   const toast = useToast();
+  const contact = useEntity("contacts", app.contactId);
   const [funderName, setFunderName] = React.useState(app.funderName ?? "");
   const due = app.amountDueCents || event?.priceCents || 0;
   const paid = app.amountPaidCents;
@@ -513,6 +516,23 @@ export function PaymentCard({ app, event, invoices, canEdit }: { app: Applicatio
   const createInv = (kind: "acompte" | "solde") => {
     const inv = createApplicationInvoice(app.id, kind);
     if (inv) toast({ title: `Facture ${kind === "acompte" ? "d'acompte" : "de solde"} ${inv.number} créée`, description: `${money(invoiceTotal(inv).ttc)}${stripeConnected ? " — lien de paiement Stripe généré." : " — règlement par virement."}` });
+  };
+
+  // Facture d'acompte + email de demande de règlement : avertit si le délai de rétractation n'est pas écoulé (art. L.6353-5 / L.6353-6).
+  const requestDeposit = () => {
+    const signed = app.agreementSignedAt ? Date.parse(app.agreementSignedAt) : undefined;
+    const endMs = signed === undefined ? undefined : signed + (WITHDRAWAL_DAYS + 1) * 86_400_000;
+    const warn =
+      app.funding !== "personnel"
+        ? ""
+        : signed === undefined
+          ? "⚠ Le contrat n'est pas marqué signé : aucun paiement ne peut être demandé avant la fin du délai de rétractation.\n\n"
+          : endMs !== undefined && now < endMs
+            ? `⚠ Le délai de rétractation de ${WITHDRAWAL_DAYS} jours court jusqu'au ${date(new Date(signed + WITHDRAWAL_DAYS * 86_400_000).toISOString())} : aucun paiement ne peut être demandé avant.\n\n`
+            : "";
+    if (!window.confirm(`${warn}Créer la facture d'acompte et l'envoyer par email à ${contact?.email ?? "le stagiaire"} ?`)) return;
+    const inv = sendDepositRequest(app.id);
+    if (inv) toast({ title: `Demande d'acompte envoyée — ${inv.number}`, description: `${money(invoiceTotal(inv).ttc)} · ${stripeConnected ? "lien de paiement Stripe" : "règlement par virement"}.` });
   };
 
   // Échéancier négocié (dérogation aux CGV) : modifiable tant que la facture concernée n'est pas émise.
@@ -611,8 +631,13 @@ export function PaymentCard({ app, event, invoices, canEdit }: { app: Applicatio
         {canEdit && accepted && (!hasDeposit || !hasBalance) ? (
           <div className="flex flex-wrap gap-2">
             {!hasDeposit ? (
+              <Button size="xs" variant="primary" onClick={requestDeposit}>
+                <Mail /> Facture et demande d'acompte
+              </Button>
+            ) : null}
+            {!hasDeposit ? (
               <Button size="xs" variant="secondary" onClick={() => createInv("acompte")}>
-                <FilePlus2 /> Facture d'acompte
+                <FilePlus2 /> Facture seule
               </Button>
             ) : null}
             {hasDeposit && !hasBalance ? (

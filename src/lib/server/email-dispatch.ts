@@ -13,6 +13,8 @@
 import type { CrmAdminClient } from "./supabase-admin";
 import { renderEmail, type EmailSender } from "./mailer";
 import { BOOKING_TEMPLATE_ID, renderBookingEmail } from "./email-booking-layout";
+
+const AGREEMENT_REMINDER_TEMPLATE = "tpl_convention_relance";
 import { CONVENTION_CODE_LENGTH } from "./public-convention";
 import { unfilledVariables } from "@/lib/email-template";
 import type { EntityRef } from "@/lib/domain/types";
@@ -85,6 +87,16 @@ async function processOne(db: CrmAdminClient, send: EmailSender, msg: Row, categ
   const marketing = categories.get(String(msg.template_id ?? "")) === "nurturing";
   let subject = String(msg.subject ?? "").trim();
   let body = String(msg.body ?? "");
+
+  // Relance « contrat non signé » : pas d'envoi si le contrat est revenu signé entre-temps.
+  if (String(msg.template_id ?? "") === AGREEMENT_REMINDER_TEMPLATE && related?.entity === "applications") {
+    const { data: app } = await db.from("applications").select("agreement_signed_at").eq("id", related.id).maybeSingle();
+    if ((app as Row | null)?.agreement_signed_at) {
+      await finish(db, id, { status: "brouillon", error: "Non envoyé : le contrat a été signé entre-temps." });
+      await logActivity(db, "systeme", related, `Relance non envoyée (contrat déjà signé) : « ${subject} »`, { emailId: id });
+      return "skipped";
+    }
+  }
 
   const contact = to ? await findContact(db, to) : undefined;
 

@@ -242,6 +242,19 @@ export const EMAIL_TEMPLATES: TemplateDef[] = [
       "Merci d'avance,\nL'équipe StartupWeek",
   },
 
+  {
+    id: "tpl_convention_relance",
+    name: "Relance — contrat non signé (J+3)",
+    category: "candidature",
+    subject: "Votre contrat de formation — {{session}}",
+    body:
+      "Bonjour {{prenom}},\n\n" +
+      "Nous vous avons adressé il y a quelques jours votre contrat de formation pour la session {{session}}, et nous n'avons pas encore reçu votre exemplaire signé.\n\n" +
+      "Consulter mon contrat : {{lien_document}}\n\n" +
+      "Une fois enregistré en PDF ou imprimé, daté et signé avec la mention manuscrite « Lu et approuvé », il suffit de nous le renvoyer en répondant à cet email (scan ou photo lisible).\n\n" +
+      "Une question avant de signer ? Répondez simplement à cet email.\n\n" +
+      "Bien cordialement,\nL'équipe StartupWeek",
+  },
   /* ─────────────── Facturation ─────────────── */
   {
     id: "tpl_facture_envoi",

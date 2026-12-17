@@ -456,7 +456,71 @@ export function sendConvention(applicationId: ID) {
     related: { entity: "applications", id: app.id },
   });
   s.update("applications", app.id, { agreementSentAt: iso(nowMs()) });
+  scheduleAgreementReminder(app.id);
   return true;
+}
+
+/** Délai entre l'envoi du contrat et la relance automatique si rien n'est revenu signé. */
+export const AGREEMENT_REMINDER_DAYS = 3;
+/** Délai de rétractation du stagiaire qui finance lui-même (art. L.6353-5) + 1 jour de marge avant de lui demander un acompte. */
+export const WITHDRAWAL_DAYS = 10;
+const AGREEMENT_REMINDER_TEMPLATE = "tpl_convention_relance";
+const DEPOSIT_TASK_PREFIX = "Demande d'acompte";
+
+/**
+ * Programme la relance « contrat non signé » à J+3 (une seule à la fois : un renvoi remplace la précédente).
+ * Le serveur n'envoie pas la relance si le contrat a été signé entre-temps (voir email-dispatch).
+ */
+function scheduleAgreementReminder(applicationId: ID) {
+  const s = crm();
+  const app = findById("applications", applicationId);
+  const contact = app && findById("contacts", app.contactId);
+  const ev = app && findById("events", app.eventId);
+  if (!app || !contact || !ev || app.agreementSignedAt) return;
+  for (const m of s.emails) {
+    if (m.templateId === AGREEMENT_REMINDER_TEMPLATE && m.related?.id === app.id && m.status === "programme") s.update("emails", m.id, { status: "brouillon" }, { log: false });
+  }
+  sendEmail({
+    to: contact.email,
+    templateId: AGREEMENT_REMINDER_TEMPLATE,
+    vars: { prenom: contact.firstName, session: ev.name },
+    related: { entity: "applications", id: app.id },
+    scheduledAt: iso(nowMs() + AGREEMENT_REMINDER_DAYS * DAY),
+  });
+}
+
+/**
+ * Enregistre (ou annule) la signature du contrat / de la convention.
+ * Signé, pour un stagiaire qui finance lui-même : tâche « Demande d'acompte » à J+11 (fin du délai de rétractation de 10 jours
+ * + 1 jour de marge). Annulé : la tâche est retirée. La relance programmée est neutralisée côté serveur à l'envoi.
+ */
+export function setAgreementSigned(applicationId: ID, signed: boolean, log?: string) {
+  const s = crm();
+  const app = findById("applications", applicationId);
+  if (!app) return;
+  const now = nowMs();
+  s.update("applications", app.id, { agreementSignedAt: signed ? iso(now) : undefined }, { log: log ?? `Convention ${signed ? "signée" : "signature annulée"}`, kind: "document" });
+  const open = s.tasks.filter((t) => t.related?.id === app.id && t.automated && t.title.startsWith(DEPOSIT_TASK_PREFIX) && !t.doneAt);
+  if (!signed) {
+    for (const t of open) s.remove("tasks", t.id, { log: false });
+    return;
+  }
+  if (app.funding !== "personnel" || open.length) return;
+  const contact = findById("contacts", app.contactId);
+  createTask({
+    title: `${DEPOSIT_TASK_PREFIX} — ${contactName(contact)} (délai de rétractation écoulé)`,
+    kind: "paiement",
+    dueAt: iso(now + (WITHDRAWAL_DAYS + 1) * DAY),
+    priority: "haute",
+    related: { entity: "applications", id: app.id },
+    automated: true,
+    notes: "Contrat signé : le délai de rétractation de 10 jours est écoulé. Carte « Paiement » de la candidature → « Facture et demande d'acompte ».",
+  });
+}
+
+/** Termine la tâche « Demande d'acompte » d'une candidature (facture créée). */
+export function completeDepositTask(applicationId: ID) {
+  for (const t of crm().tasks) if (t.related?.id === applicationId && t.automated && t.title.startsWith(DEPOSIT_TASK_PREFIX) && !t.doneAt) completeTask(t.id);
 }
 
 /* ───────────────────────────── Demandes entrantes ───────────────────────────── */

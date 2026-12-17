@@ -7,7 +7,7 @@
  * En production, la même logique vit côté serveur (numérotation : crm.next_document_number()).
  */
 import { crm, findById } from "@/lib/store";
-import { createInvoice, createTask, nextNumber, paymentText, sendEmail } from "@/lib/domain/actions";
+import { completeDepositTask, createApplicationInvoice, createInvoice, createTask, nextNumber, paymentText, sendEmail } from "@/lib/domain/actions";
 import { contactName, invoiceBalance, invoiceTotal } from "@/lib/domain/selectors";
 import { date, money } from "@/lib/format";
 import { uid } from "@/lib/utils";
@@ -249,6 +249,18 @@ export function sendInvoiceEmail(id: ID) {
     related: { entity: "invoices", id: inv.id },
   });
   return true;
+}
+
+/**
+ * Facture d'acompte d'une candidature + email de demande de règlement (modèle « Facture d'acompte »), en une action.
+ * Termine la tâche « Demande d'acompte ». À lancer une fois le contrat signé et le délai de rétractation écoulé.
+ */
+export function sendDepositRequest(applicationId: ID): Invoice | undefined {
+  const inv = createApplicationInvoice(applicationId, "acompte");
+  if (!inv) return undefined;
+  if (!sendInvoiceEmail(inv.id)) return undefined;
+  completeDepositTask(applicationId);
+  return inv;
 }
 
 /** Rappel préventif avant échéance (ne fait pas monter le niveau de relance). */
