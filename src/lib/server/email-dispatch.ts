@@ -13,6 +13,7 @@
 import type { CrmAdminClient } from "./supabase-admin";
 import { renderEmail, type EmailSender } from "./mailer";
 import { BOOKING_TEMPLATE_ID, renderBookingEmail } from "./email-booking-layout";
+import { CONVENTION_CODE_LENGTH } from "./public-convention";
 import { unfilledVariables } from "@/lib/email-template";
 import type { EntityRef } from "@/lib/domain/types";
 
@@ -47,7 +48,9 @@ async function resolveDocumentLink(db: CrmAdminClient, related: EntityRef | unde
   if (!related || (related.entity !== "invoices" && related.entity !== "quotes" && related.entity !== "applications")) return undefined;
   const { data } = await db.from(related.entity).select("public_token").eq("id", related.id).maybeSingle();
   const token = (data as Row | null)?.public_token;
-  return typeof token === "string" && token ? `${baseUrl}/documents/${token}` : undefined;
+  if (typeof token !== "string" || !token) return undefined;
+  // Convention / contrat : lien court (/c/<début du jeton>) ; factures et devis : jeton complet.
+  return related.entity === "applications" ? `${baseUrl}/c/${token.slice(0, CONVENTION_CODE_LENGTH)}` : `${baseUrl}/documents/${token}`;
 }
 
 interface ContactInfo {
