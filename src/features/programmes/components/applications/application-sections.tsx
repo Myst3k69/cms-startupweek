@@ -37,12 +37,12 @@ import {
   useToast,
 } from "@/components/ui";
 import { useCrm } from "@/lib/store";
-import { applicationDepositPercent, createApplicationInvoice, maxDepositPercent, sendConvocation, sendInvoiceReminder } from "@/lib/domain/actions";
+import { applicationDepositPercent, createApplicationInvoice, maxDepositPercent, sendConvention, sendConvocation, sendInvoiceReminder } from "@/lib/domain/actions";
 import { FUNDING_SOURCES, INVOICE_KINDS, INVOICE_STATUSES, LIFECYCLES, PROJECT_STAGES, labelOf } from "@/lib/domain/constants";
 import { contactName, effectiveInvoiceStatus, invoiceBalance, invoiceTotal } from "@/lib/domain/selectors";
 import type { Application, Contact, EventSession, FundingSource, Invoice, Project } from "@/lib/domain/types";
 import { date, dateTime, money } from "@/lib/format";
-import { useActions, useCollection, useLookup, useNow, useSession } from "@/lib/hooks";
+import { useActions, useCollection, useEntity, useLookup, useNow, useSession } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
 import { Chips, LeadStageStepper } from "../bits";
 import { ENTREPRENEURIAL_XP, INTENTS, PROJECT_HEALTH, TECHNICAL_XP, budgetLabel } from "../../lib/labels";
@@ -272,6 +272,7 @@ function AccessibilityEditor({ app, onSave, onCancel }: { app: Application; onSa
 export function QualiopiChecklist({ app, event, canEdit }: { app: Application; event?: EventSession; canEdit: boolean }) {
   const activities = useCrm((s) => s.activities);
   const users = useLookup("users");
+  const contact = useEntity("contacts", app.contactId);
   const log = useCrm((s) => s.log);
   const { update } = useActions();
   const { user } = useSession();
@@ -375,12 +376,29 @@ export function QualiopiChecklist({ app, event, canEdit }: { app: Application; e
       ),
     },
     agreement: {
-      detail: app.agreementSignedAt ? `Signée le ${date(app.agreementSignedAt)}` : app.funding === "personnel" ? "Contrat de formation (particulier) à faire signer." : "Convention avec le financeur à faire signer.",
+      detail: app.agreementSignedAt
+        ? `Signée le ${date(app.agreementSignedAt)}`
+        : `${app.funding === "personnel" ? "Contrat de formation (particulier) à faire signer." : "Convention avec le financeur à faire signer."}${app.agreementSentAt ? ` Envoyée par email le ${dateTime(app.agreementSentAt)}.` : ""}`,
       control: <Switch checked={Boolean(app.agreementSignedAt)} onChange={(v) => toggleDate("agreementSignedAt", "Convention signée", v)} disabled={!canEdit} label="Convention signée" />,
       links: (
-        <Link href={`/print/convention/${app.id}`} target="_blank" className="inline-flex items-center gap-1 text-accent-text hover:underline">
-          <Printer className="size-3" aria-hidden="true" /> Convention
-        </Link>
+        <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Link href={`/print/convention/${app.id}`} target="_blank" className="inline-flex items-center gap-1 text-accent-text hover:underline">
+            <Printer className="size-3" aria-hidden="true" /> Convention
+          </Link>
+          {canEdit && !app.agreementSignedAt ? (
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 text-accent-text hover:underline"
+              onClick={() => {
+                const resend = Boolean(app.agreementSentAt);
+                if (!window.confirm(`${resend ? "Renvoyer" : "Envoyer"} la convention par email à ${contact?.email ?? "le stagiaire"} ?`)) return;
+                if (sendConvention(app.id)) toast({ title: resend ? "Convention renvoyée" : "Convention envoyée", description: "Email avec le lien personnel vers la convention." });
+              }}
+            >
+              <Mail className="size-3" aria-hidden="true" /> {app.agreementSentAt ? "Renvoyer par email" : "Envoyer par email"}
+            </button>
+          ) : null}
+        </span>
       ),
     },
     certificate: {

@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { LinkButton } from "@/components/ui";
 import { OUTING_STATUSES } from "@/lib/domain/constants";
 import type { ID } from "@/lib/domain/types";
-import { date, dateRange } from "@/lib/format";
+import { date, dateRange, phone } from "@/lib/format";
 import { useCollection, useEntity, useNow, useSettings } from "@/lib/hooks";
 import { logisticsCompleteness } from "@/features/programmes/lib/logistics";
 import { DocFooter, DocHeader, DocNotFound, DocSection, DocTitle, Facts, PrintPage, ScreenNotes } from "./print-kit";
@@ -138,7 +138,7 @@ export function LivretDoc({ eventId }: { eventId: ID }) {
             items={[
               ...(l.onsiteContact ? [{ label: "Sur place", value: l.onsiteContact }] : []),
               ...(l.emergency ? [{ label: "Urgences", value: l.emergency }] : []),
-              { label: "StartupWeek", value: [settings.email, settings.phone].filter(Boolean).join(" · ") || "—" },
+              { label: "StartupWeek", value: [settings.email, phone(settings.phone)].filter(Boolean).join(" · ") || "—" },
             ]}
           />
         </DocSection>

@@ -15,7 +15,7 @@ import * as React from "react";
 import Image from "next/image";
 import { FileWarning, Info } from "lucide-react";
 import { useSettings } from "@/lib/hooks";
-import { date } from "@/lib/format";
+import { date, phone } from "@/lib/format";
 import type { Settings } from "@/lib/domain/types";
 import { cn } from "@/lib/utils";
 
@@ -61,13 +61,14 @@ export function legalLines(s: Settings) {
     identity: `${s.legalName} — ${s.brand}`,
     address: s.address,
     ids: `SIRET ${s.siret} · Déclaration d'activité (NDA) : ${s.nda}`,
-    contact: [s.email, s.phone, s.website.replace(/^https?:\/\//, "")].filter(Boolean).join(" · "),
+    contact: [s.email, phone(s.phone), s.website.replace(/^https?:\/\//, "")].filter(Boolean).join(" · "),
   };
 }
 
 /** En-tête : logo + coordonnées légales de l'organisme (depuis les paramètres) + bloc titre/référence. */
-export function DocHeader({ title, reference, date: docDate, subtitle, compact }: { title?: string; reference?: string; date?: string; subtitle?: string; compact?: boolean }) {
-  const s = useSettings();
+export function DocHeader({ title, reference, date: docDate, subtitle, compact, settings }: { title?: string; reference?: string; date?: string; subtitle?: string; compact?: boolean; settings?: Settings }) {
+  const stored = useSettings();
+  const s = settings ?? stored;
   const l = legalLines(s);
   return (
     <header className={cn("flex flex-col gap-4 border-b border-border-strong sm:flex-row sm:items-start sm:justify-between print:flex-row print:items-start print:justify-between", compact ? "pb-3" : "pb-5")}>
@@ -94,8 +95,9 @@ export function DocHeader({ title, reference, date: docDate, subtitle, compact }
 }
 
 /** Pied de page : mentions légales + mention « modèle à faire valider juridiquement ». */
-export function DocFooter({ note, validationNotice = true }: { note?: React.ReactNode; validationNotice?: boolean }) {
-  const s = useSettings();
+export function DocFooter({ note, validationNotice = true, settings }: { note?: React.ReactNode; validationNotice?: boolean; settings?: Settings }) {
+  const stored = useSettings();
+  const s = settings ?? stored;
   const l = legalLines(s);
   return (
     <footer className="mt-auto border-t border-border pt-3 text-center text-[10px] leading-snug text-muted-foreground print:text-[7.5pt]">

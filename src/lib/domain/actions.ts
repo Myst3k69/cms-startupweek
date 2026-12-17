@@ -433,6 +433,31 @@ export function sendConvocation(applicationId: ID) {
   s.update("applications", app.id, { convocationSentAt: iso(nowMs()) });
 }
 
+/**
+ * Envoi manuel de la convention / du contrat de formation : email avec le lien personnel (`{{lien_document}}`,
+ * page publique du jeton de la candidature) + horodatage. Le lien n'est servi qu'une fois cet envoi enregistré.
+ */
+export function sendConvention(applicationId: ID) {
+  const s = crm();
+  const app = findById("applications", applicationId);
+  const contact = app && findById("contacts", app.contactId);
+  const ev = app && findById("events", app.eventId);
+  if (!app || !contact || !ev) return false;
+  const tpl = findTemplate("candidature", "convention");
+  sendEmail({
+    to: contact.email,
+    template: tpl,
+    subject: tpl ? undefined : "Votre contrat de formation — {{session}}",
+    body: tpl
+      ? undefined
+      : "Bonjour {{prenom}},\n\nSuite à votre inscription à la formation {{session}} (du {{date_debut}} au {{date_fin}}), voici votre contrat de formation : {{lien_document}}\n\nMerci de le lire, de l'enregistrer en PDF ou de l'imprimer (bouton « Imprimer / PDF » en haut de la page), d'y indiquer votre adresse, de le dater et de le signer en faisant précéder votre signature de la mention manuscrite « Lu et approuvé », puis de nous le renvoyer en réponse à cet email (scan ou photo lisible).\n\nUne question avant de signer ? Répondez simplement à cet email.\n\nBien cordialement,\nL'équipe StartupWeek",
+    vars: { prenom: contact.firstName, session: ev.name, date_debut: date(ev.startAt, "d MMMM yyyy"), date_fin: date(ev.endAt, "d MMMM yyyy"), code_session: ev.code },
+    related: { entity: "applications", id: app.id },
+  });
+  s.update("applications", app.id, { agreementSentAt: iso(nowMs()) });
+  return true;
+}
+
 /* ───────────────────────────── Demandes entrantes ───────────────────────────── */
 
 /** Rattache une demande à un contact existant (email normalisé) ou en crée un — sans écraser tags ni cycle de vie. */
