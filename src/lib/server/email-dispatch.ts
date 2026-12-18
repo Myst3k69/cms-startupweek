@@ -14,6 +14,7 @@ import type { CrmAdminClient } from "./supabase-admin";
 import { renderEmail, type EmailSender } from "./mailer";
 import { BOOKING_TEMPLATE_ID, renderBookingEmail } from "./email-booking-layout";
 import { SUIVI_TEMPLATE_ID, renderSuiviEmail } from "./email-suivi-layout";
+import { RELANCE_TEMPLATE_ID, renderRelanceEmail } from "./email-relance-layout";
 
 const AGREEMENT_REMINDER_TEMPLATE = "tpl_convention_relance";
 import { CONVENTION_CODE_LENGTH } from "./public-convention";
@@ -134,6 +135,10 @@ async function processOne(db: CrmAdminClient, send: EmailSender, msg: Row, categ
   // Email de suivi après entretien : mise en page à la charte (même principe, texte brut conservé).
   if (String(msg.template_id ?? "") === SUIVI_TEMPLATE_ID) {
     rendered.html = renderSuiviEmail(subject, body, opts.baseUrl) ?? rendered.html;
+  }
+  // Relance « créneau visio non réservé » : mise en page à la charte (texte brut conservé).
+  if (String(msg.template_id ?? "") === RELANCE_TEMPLATE_ID) {
+    rendered.html = renderRelanceEmail(body, opts.baseUrl) ?? rendered.html;
   }
   const result = await send({
     to,
