@@ -1721,24 +1721,34 @@ async function ensureTask(db: CrmAdminClient, draft: TaskDraft, related: EntityR
   return (data as Row).id as ID;
 }
 
-/** Inscription à la séquence « Digital Starter Kit » active : emails programmés + tâches. */
-async function enrollStarterKit(db: CrmAdminClient, contact: Contact, vars: Record<string, string | undefined>, now: Date): Promise<number> {
-  const { data: seqRow, error } = await db.from("sequences").select("*").eq("trigger", "digital_starter_kit").eq("active", true).limit(1).maybeSingle();
+/**
+ * Inscription d'un contact à la séquence active d'un déclencheur : emails programmés + tâches.
+ * `anchor` : instant de départ des délais (défaut : maintenant). Une seule inscription par objet lié.
+ */
+async function enrollSequence(
+  db: CrmAdminClient,
+  trigger: "digital_starter_kit" | "candidature_incomplete",
+  contact: Contact,
+  related: EntityRef,
+  vars: Record<string, string | undefined>,
+  now: Date,
+  anchor: Date = now,
+): Promise<number> {
+  const { data: seqRow, error } = await db.from("sequences").select("*").eq("trigger", trigger).eq("active", true).limit(1).maybeSingle();
   fail("sequence.select", error);
   if (!seqRow) return 0;
   const seq = seqRow as Row;
   const seqId = seq.id as ID;
 
-  // Déjà inscrit ? (une seule inscription par contact et par séquence)
-  const { count } = await db.from("email_messages").select("id", { count: "exact", head: true }).eq("sequence_id", seqId).eq("related->>id", contact.id);
-  const { count: taskCount } = await db.from("tasks").select("id", { count: "exact", head: true }).eq("sequence_id", seqId).eq("related->>id", contact.id);
+  // Déjà inscrit ? (une seule inscription par objet lié et par séquence)
+  const { count } = await db.from("email_messages").select("id", { count: "exact", head: true }).eq("sequence_id", seqId).eq("related->>id", related.id);
+  const { count: taskCount } = await db.from("tasks").select("id", { count: "exact", head: true }).eq("sequence_id", seqId).eq("related->>id", related.id);
   if ((count ?? 0) + (taskCount ?? 0) > 0) return 0;
 
   const steps = Array.isArray(seq.steps) ? (seq.steps as SequenceStep[]) : [];
-  const related: EntityRef = { entity: "contacts", id: contact.id };
   let scheduled = 0;
   for (const step of steps) {
-    const at = addHours(now.toISOString(), Math.max(0, step.delayDays) * 24);
+    const at = addHours(anchor.toISOString(), Math.max(0, step.delayDays) * 24);
     if (step.channel === "email") {
       let subject = step.label;
       let body = "";
@@ -1914,6 +1924,10 @@ export async function persistIntake(db: CrmAdminClient, n: NormalizedIntake, opt
       result.applicationId = app.id;
       result.applicationNumber = app.number;
       if (!existingSub?.application_id) subPatch.application_id = app.id;
+      // Relance du créneau d'échange (J+2, J+7) : arrêtée à l'envoi dès qu'un créneau est réservé.
+      if (isNewSubmission) {
+        await enrollSequence(db, "candidature_incomplete", contact, { entity: "applications", id: app.id }, { prenom: contact.firstName || n.contact.firstName }, now, new Date(n.receivedAt));
+      }
       // Le suivi (et la tâche « Répondre sous 48 h ») se fait sur la candidature, pas sur la demande.
       taskRelated = { entity: "applications", id: app.id };
       if (n.action.application.eventCode && !session) {
@@ -1942,7 +1956,7 @@ export async function persistIntake(db: CrmAdminClient, n: NormalizedIntake, opt
     case "starter_kit": {
       // Envoyé par n8n tant que le réglage « emails des formulaires » est désactivé.
       if (n.action.enroll && isNewSubmission && settings.siteFormEmails) {
-        result.sequenceSteps = await enrollStarterKit(db, contact, { prenom: contact.firstName || n.contact.firstName, email: contact.email, stade: n.action.stade }, now);
+        result.sequenceSteps = await enrollSequence(db, "digital_starter_kit", contact, { entity: "contacts", id: contact.id }, { prenom: contact.firstName || n.contact.firstName, email: contact.email, stade: n.action.stade }, now);
       }
       break;
     }

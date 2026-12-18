@@ -15,6 +15,10 @@
  * propre sur mobile).
  */
 export const RELANCE_TEMPLATE_ID = "tpl_relance_creneau";
+/** Seconde relance (J+7) : même structure, texte plus court. */
+export const RELANCE_J7_TEMPLATE_ID = "tpl_relance_creneau_j7";
+/** Modèles de relance « créneau non réservé » (mise en page commune, contrôle avant envoi). */
+export const RELANCE_TEMPLATE_IDS: readonly string[] = [RELANCE_TEMPLATE_ID, RELANCE_J7_TEMPLATE_ID];
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch] ?? ch);
 

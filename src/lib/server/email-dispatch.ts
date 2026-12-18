@@ -14,7 +14,7 @@ import type { CrmAdminClient } from "./supabase-admin";
 import { renderEmail, type EmailSender } from "./mailer";
 import { BOOKING_TEMPLATE_ID, renderBookingEmail } from "./email-booking-layout";
 import { SUIVI_TEMPLATE_ID, renderSuiviEmail } from "./email-suivi-layout";
-import { RELANCE_TEMPLATE_ID, renderRelanceEmail } from "./email-relance-layout";
+import { RELANCE_TEMPLATE_IDS, renderRelanceEmail } from "./email-relance-layout";
 
 const AGREEMENT_REMINDER_TEMPLATE = "tpl_convention_relance";
 import { CONVENTION_CODE_LENGTH } from "./public-convention";
@@ -80,6 +80,30 @@ async function finish(db: CrmAdminClient, id: string, patch: Row) {
   await db.from("email_messages").update({ ...patch, sending_at: null, updated_at: now() }).eq("id", id);
 }
 
+/** Statuts de candidature qui attendent encore un créneau d'échange. */
+const AWAITING_SLOT_STATUSES = ["nouvelle", "qualifiee"];
+
+/**
+ * Relance « créneau visio non réservé » : raison de ne pas l'envoyer, ou undefined si elle est toujours utile.
+ * Une réservation confirmée (par candidature, contact ou email d'invité) ou une candidature qui n'attend plus
+ * de créneau (entretien, acceptée, refusée, hors cible, désistée…) arrête la séquence.
+ */
+async function slotReminderNotNeeded(db: CrmAdminClient, related: EntityRef | undefined, to: string): Promise<string | undefined> {
+  let contactId = related?.entity === "contacts" ? related.id : undefined;
+  if (related?.entity === "applications") {
+    const { data: app } = await db.from("applications").select("status, contact_id").eq("id", related.id).maybeSingle();
+    const row = app as Row | null;
+    if (row && !AWAITING_SLOT_STATUSES.includes(String(row.status))) return `la candidature n'attend plus de créneau (statut « ${String(row.status)} »)`;
+    contactId = (row?.contact_id as string | undefined) ?? undefined;
+  }
+  const filters = [`email.eq.${to.toLowerCase().replace(/[,()"]/g, "")}`]; // calendar_bookings.email est normalisé en minuscules
+  if (related?.entity === "applications") filters.push(`application_id.eq.${related.id}`);
+  if (contactId) filters.push(`contact_id.eq.${contactId}`);
+  const { data: booked } = await db.from("calendar_bookings").select("event_id").eq("status", "confirme").or(filters.join(",")).limit(1);
+  if ((booked ?? []).length) return "un créneau d'échange est déjà réservé";
+  return undefined;
+}
+
 /** Traite un email réservé. */
 async function processOne(db: CrmAdminClient, send: EmailSender, msg: Row, categories: Map<string, string>, opts: DispatchOptions): Promise<keyof Omit<DispatchResult, "claimed">> {
   const id = msg.id as string;
@@ -96,6 +120,16 @@ async function processOne(db: CrmAdminClient, send: EmailSender, msg: Row, categ
     if ((app as Row | null)?.agreement_signed_at) {
       await finish(db, id, { status: "brouillon", error: "Non envoyé : le contrat a été signé entre-temps." });
       await logActivity(db, "systeme", related, `Relance non envoyée (contrat déjà signé) : « ${subject} »`, { emailId: id });
+      return "skipped";
+    }
+  }
+
+  // Relances « créneau visio non réservé » : pas d'envoi si un créneau a été pris (ou la candidature a avancé) entre-temps.
+  if (RELANCE_TEMPLATE_IDS.includes(String(msg.template_id ?? ""))) {
+    const reason = await slotReminderNotNeeded(db, related, to);
+    if (reason) {
+      await finish(db, id, { status: "brouillon", error: `Non envoyé : ${reason}.` });
+      await logActivity(db, "systeme", related, `Relance non envoyée (${reason}) : « ${subject} »`, { emailId: id });
       return "skipped";
     }
   }
@@ -137,7 +171,7 @@ async function processOne(db: CrmAdminClient, send: EmailSender, msg: Row, categ
     rendered.html = renderSuiviEmail(subject, body, opts.baseUrl) ?? rendered.html;
   }
   // Relance « créneau visio non réservé » : mise en page à la charte (texte brut conservé).
-  if (String(msg.template_id ?? "") === RELANCE_TEMPLATE_ID) {
+  if (RELANCE_TEMPLATE_IDS.includes(String(msg.template_id ?? ""))) {
     rendered.html = renderRelanceEmail(body, opts.baseUrl) ?? rendered.html;
   }
   const result = await send({
