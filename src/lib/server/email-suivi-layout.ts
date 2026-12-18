@@ -75,16 +75,16 @@ const SOCIAL = [
 ] as const;
 
 /** Bouton plein (principal) : cellule à fond pour Outlook, lien en bloc en ligne pour le passage à la ligne sur mobile. */
-const primaryButton = (label: string, url: string, bg: string = C.mint, fg: string = C.navy, margin = "0 10px 10px 0") =>
-  `<a href="${esc(url)}" style="display:inline-block;margin:${margin};padding:16px 24px;border-radius:12px;background-color:${bg};font-size:15px;font-weight:700;color:${fg};text-decoration:none;white-space:nowrap;">${esc(label)}&nbsp;&nbsp;→</a>`;
+const primaryButton = (label: string, url: string, bg: string = C.mint, fg: string = C.navy, margin = "0 14px 16px 0") =>
+  `<a href="${esc(url)}" style="display:inline-block;margin:${margin};padding:16px 24px;border-radius:12px;background-color:${bg};font-size:15px;line-height:1.35;font-weight:700;color:${fg};text-decoration:none;">${esc(label)}&nbsp;→</a>`;
 
 /** Bouton secondaire (contour). */
 const secondaryButton = (label: string, url: string, onDark = true) =>
-  `<a href="${esc(url)}" style="display:inline-block;margin:0 10px 10px 0;padding:15px 20px;border:1px solid ${onDark ? "#5d7585" : C.line};border-radius:12px;background-color:${onDark ? C.navy : "#ffffff"};font-size:15px;font-weight:700;color:${onDark ? "#ffffff" : C.ink};text-decoration:none;white-space:nowrap;">${esc(label)}</a>`;
+  `<a href="${esc(url)}" style="display:inline-block;margin:0 14px 16px 0;padding:15px 20px;border:1px solid ${onDark ? "#5d7585" : C.line};border-radius:12px;background-color:${onDark ? C.navy : "#ffffff"};font-size:15px;font-weight:700;color:${onDark ? "#ffffff" : C.ink};text-decoration:none;">${esc(label)}</a>`;
 
-/** Repère « Ce que vous obtenez » : trois cellules de 33 % côte à côte, libellés courts pour tenir sur mobile. */
+/** Repère « Ce que vous obtenez » : une ligne pleine largeur par point (des colonnes côte à côte débordent sur mobile). */
 const highlight = (figure: string, caption: string) =>
-  `<td width="33%" valign="top" style="padding:0 6px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td bgcolor="${C.tint}" style="background-color:${C.tint};border-radius:12px;padding:16px 14px;"><span style="display:block;font-size:22px;line-height:1.15;font-weight:700;letter-spacing:-.4px;color:${C.ink};">${esc(figure)}</span><span style="display:block;margin-top:6px;font-size:12px;line-height:1.45;color:${C.muted};">${esc(caption)}</span></td></tr></table></td>`;
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 10px;"><tr><td bgcolor="${C.tint}" style="background-color:${C.tint};border-left:4px solid ${C.teal};border-radius:10px;padding:14px 18px;font-size:14px;line-height:1.45;color:${C.muted};"><strong style="font-size:18px;letter-spacing:-.3px;color:${C.ink};">${esc(figure)}</strong><br>${esc(caption)}</td></tr></table>`;
 
 /** Titre en deux temps : la partie après la première virgule passe en menthe. */
 function heroTitle(title: string): string {
@@ -105,7 +105,7 @@ export function renderSuiviHtml(f: SuiviFacts, baseUrl: string): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.page}" style="background-color:${C.page};"><tr><td align="center" style="padding:28px 12px;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;">
   <tr><td bgcolor="${C.teal}" height="4" style="background-color:${C.teal};height:4px;line-height:4px;font-size:0;">&nbsp;</td></tr>
-  <tr><td bgcolor="${C.navy}" style="background-color:${C.navy};padding:26px 36px 40px;">
+  <tr><td bgcolor="${C.navy}" style="background-color:${C.navy};padding:26px 28px 40px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
       <td bgcolor="${C.navy}" style="vertical-align:middle;background-color:${C.navy};"><img src="${esc(logo)}" width="36" height="36" alt="" style="display:inline-block;vertical-align:middle;border:0;"><span style="display:inline-block;vertical-align:middle;margin-left:10px;font-size:18px;font-weight:700;letter-spacing:.2px;color:#ffffff;">STARTUPWEEK</span></td>
     </tr></table>
@@ -115,30 +115,30 @@ export function renderSuiviHtml(f: SuiviFacts, baseUrl: string): string {
       ${primaryButton("Lire la présentation", f.documentUrl)}${secondaryButton("Digital Starter Kit", f.kitUrl)}
     </div>
   </td></tr>
-  <tr><td bgcolor="#ffffff" style="background-color:#ffffff;padding:34px 36px 8px;color:${C.body};font-size:15px;line-height:1.65;">
+  <tr><td bgcolor="#ffffff" style="background-color:#ffffff;padding:34px 28px 8px;color:${C.body};font-size:15px;line-height:1.65;">
     <p style="margin:0 0 14px;font-size:11px;font-weight:700;letter-spacing:2.4px;color:${C.tealText};">CE QUE VOUS OBTENEZ</p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;"><tr>
+    <div style="margin:0 0 14px;">
       ${highlight("7 jours", "d'immersion intensive")}${highlight("1 application", "en ligne, testable")}${highlight("Mentors + IA", "sans savoir programmer")}
-    </tr></table>
+    </div>
     <p style="margin:0 0 26px;">${esc(f.concept)}</p>
 
     <p style="margin:0 0 16px;">${esc(f.documentIntro)}</p>
-    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 30px;"><tr><td bgcolor="${C.navy}" style="background-color:${C.navy};border-radius:12px;"><a href="${esc(f.documentUrl)}" style="display:inline-block;padding:14px 22px;font-size:15px;font-weight:700;color:${C.mint};text-decoration:none;white-space:nowrap;">Lire la présentation&nbsp;&nbsp;→</a></td></tr></table>
+    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 30px;"><tr><td bgcolor="${C.navy}" style="background-color:${C.navy};border-radius:12px;"><a href="${esc(f.documentUrl)}" style="display:inline-block;padding:14px 22px;font-size:15px;font-weight:700;color:${C.mint};text-decoration:none;">Lire la présentation&nbsp;→</a></td></tr></table>
   </td></tr>
-  <tr><td bgcolor="#ffffff" style="background-color:#ffffff;padding:0 36px 8px;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td bgcolor="${C.tint}" style="background-color:${C.tint};border-left:4px solid ${C.teal};border-radius:12px;padding:24px 26px;color:${C.body};font-size:15px;line-height:1.65;">
+  <tr><td bgcolor="#ffffff" style="background-color:#ffffff;padding:0 28px 8px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td bgcolor="${C.tint}" style="background-color:${C.tint};border-left:4px solid ${C.teal};border-radius:12px;padding:22px 20px;color:${C.body};font-size:15px;line-height:1.65;">
       <p style="margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:2.4px;color:${C.tealText};">GRATUIT · DIGITAL STARTER KIT</p>
       <p style="margin:0 0 16px;">${esc(f.kitIntro)}</p>
       ${primaryButton("Accéder au Digital Starter Kit", f.kitUrl, C.navy, C.mint, "0")}
     </td></tr></table>
   </td></tr>
-  <tr><td bgcolor="#ffffff" style="background-color:#ffffff;padding:30px 36px 8px;color:${C.body};font-size:15px;line-height:1.65;">
+  <tr><td bgcolor="#ffffff" style="background-color:#ffffff;padding:30px 28px 8px;color:${C.body};font-size:15px;line-height:1.65;">
     <p style="margin:0 0 16px;">${esc(f.bookingIntro)}</p>
     <div style="margin:0 0 12px;">${primaryButton("Réserver un échange en visio", f.bookingUrl)}</div>
     <p style="margin:0 0 26px;">${esc(f.bookingOutro)}</p>
     <p style="margin:0 0 30px;color:${C.body};">${signature}</p>
   </td></tr>
-  <tr><td bgcolor="${C.navy}" style="background-color:${C.navy};padding:22px 36px;text-align:center;font-size:12px;line-height:1.7;color:${C.soft};">
+  <tr><td bgcolor="${C.navy}" style="background-color:${C.navy};padding:22px 28px;text-align:center;font-size:12px;line-height:1.7;color:${C.soft};">
     <p style="margin:0 0 8px;color:#ffffff;font-weight:700;">StartupWeek — l'accélérateur pour transformer votre idée en startup viable</p>
     <p style="margin:0;"><a href="https://www.startupweek.tech" style="color:${C.mint};text-decoration:none;">startupweek.tech</a> &nbsp;·&nbsp; ${social}</p>
   </td></tr>
